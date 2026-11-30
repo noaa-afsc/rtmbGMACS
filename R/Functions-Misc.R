@@ -91,3 +91,39 @@ calcBinCenters<-function(x){
   y = x[1:n] + 0.5*diff(x);
   return(y);
 }
+
+#' Evaluate a function by name
+#'
+#' Resolves and evaluates a supported function using a vector of
+#' sizes, parameter values, and optional constants.
+#'
+#' @param function_name A single character string naming a supported
+#'   function.
+#' @param z data: Numeric vector of sizes at which to evaluate the function.
+#' @param parameter_values param: Numeric vector of parameter values supplied
+#'   as the second argument to the function.
+#' @param constants data: Optional vector of constants supplied as the third
+#'   argument to the function. The default is `NULL`.
+#'
+#' @return The values calculated by the named function.
+#' @keywords rtmbFunction 
+#' @export
+#'
+#' @examples
+#' calc_function(
+#'   function_name = "sel_logistic",
+#'   z = seq(20, 100, by = 10),
+#'   parameter_values = c(50, 8)
+#' )
+calc_function = function(function_name,z,parameter_values,constants=NULL){
+    if (!is.character(function_name)||length(function_name)!=1L||is.na(function_name)){
+      stop("'function_name' must be a single non-missing character string.");
+    }
+    # if (!(function_name %in% .functions_sel)){
+    #   stop(paste0("'",function_name,"' is not a valid selectivity function name."));
+    # }
+
+    fcn = match.fun(function_name);
+    if (is.null(constants)) return(fcn(z,parameter_values));
+    return(fcn(z,parameter_values,constants));
+};

@@ -53,7 +53,7 @@ getValidFamilies<-function(){
 #'@title Named character vector of valid covariance structure names
 #'@return returns named character vector with names of valid covariance structures
 #'@export
-getvalidCovStructs<-function(){
+getValidCovStructs<-function(){
   .valid_covstruct <- c(
     diag    = "diag",     # 0,
     us      = "us",       # 1,

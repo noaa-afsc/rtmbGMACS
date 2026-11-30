@@ -158,4 +158,269 @@ createParameterInputTemplate_EnvCovs<-function(dfrMM=NULL,
   return(dfrI);
 }
 
-  
+#' Expand model frames in parameter specification table
+#'
+#' Builds a model frame for each row of a parameter specification table by
+#' combining its time frames, fleets, and population dimensions.
+#'
+#' @param tblPars A data frame containing parameter specifications. It must
+#'   include the columns `pid`, `MFs`, `models`, `contrasts`, and `label`.
+#' @param lstMFs A named list of model frames (tibbles) referenced by model frame names in the
+#'   `MFs` column of `tblPars`.
+#'
+#' @return A tibble with one row per parameter specification and a list-column
+#'   named `mf` containing the expanded model frames.
+#' 
+#' @details The columns in `tblPars` must include (others are ignored):
+#' 
+#'   * `pid` - an unique integer identifying the parameter definition
+#'   * `MFs` - a string identifying the model frames to include (see below)
+#'   * `models` - a formula describing fixed, smooth, and random effects
+#'   * `contrasts` - a list of fixed effects contrasts (or NA)
+#'   * `label` - a label to use to identify the parameter definition
+#' 
+#' `MFs` is a string identifying the combination of model frames to use to expand the effects formulas. A single 
+#' model frame can be specified simply by its name. Multiple model frames must be specified using the format 
+#' [..mf1;..mf2;...], where mf1 and mf2 are names of model frames. The "."'s are optional spacers 
+#' (and ignored when parsing this element), individual model frames are separated by semicolons (";").
+#' 
+#' @export
+#'
+expandParamsMFs<-function(tblPars,lstMFs){
+  evalTxt<-function(txt,lstMFs){
+    if (is.na(txt)||stringr::str_equal(txt,"NA")) return(NULL);
+
+    if (stringr::str_starts(txt,"tbl")){
+      tbl = lstMFs[[txt]];
+    } else if (stringr::str_detect(txt,"=")){
+      tbl = eval(parse(text=paste0("tibble::tibble(",txt,")")));
+    } else {
+      #--the following should only occur if `txt` came from the "fleets" column
+      tbl = tibble::tibble(f=txt);
+    }
+    return(tbl);
+  }
+  lstAll = list();
+  for (r in 1:nrow(tblPars)){
+    #--testing: r = 1;
+    rw = tblPars[r,];
+    strMFs = parseBlocks(rw$MF);
+    tblMF = NULL;
+    for (strMF in strMFs){
+      tblMF = tidyr::expand_grid(tblMF,evalTxt(strMF,lstMFs));
+    }
+    # tblYS   = evalTxt(rw$timeFrames,lstMFs);
+    # tblFlts = evalTxt(rw$fleets,lstMFs);
+    # tblPDs  = evalTxt(rw$popDims,lstMFs);
+    # tblMF   = tidyr::expand_grid(tblYS,tblFlts,tblPDs);
+    lstAll[[r]] = tibble::tibble(pid=rw$pid,
+                                 param=rw$param,
+                                 mf=list(mf=tblMF),
+                                 model=rw$model,
+                                 contrasts=rw$contrasts,
+                                 label=rw$label);
+  }
+  tblAll = dplyr::bind_rows(lstAll);
+  return(tblAll);
+}
+
+#' Expand parameter model frames and model matrices
+#'
+#' For each parameter specification, separates its model formula into fixed,
+#' smooth, and random-effects components and constructs the corresponding model
+#' frames and model matrices. Columns associated with unused factor levels are
+#' removed from each model matrix.
+#'
+#' @param tblParams A data frame or tibble containing one row per parameter
+#'   specification.
+#' @param tblMFs A data frame or tibble with one row per parameter
+#'   specification. It must contain `model`, a character representation of the
+#'   model formula; `mf`, a list-column of model-frame data; and `contrasts`, an
+#'   optional contrasts specification.
+#'
+#' @return A tibble formed by column-binding `tblParams` to three list-columns:
+#'   `lstFEs`, `lstSMs`, and `lstREs`. Each list-column contains the formulas,
+#'   model frames, model matrices, and distinct combinations constructed for
+#'   the corresponding effects type.
+#' @export
+#'
+#' @examplesIf FALSE
+#' expandParamsForMFs(tblParams, tblMFs)
+expandParamsForMFs<-function(tblParams,tblMFs){
+  lstExpMFs = list();
+  for (r in 1:nrow(tblMFs)){
+    #--testing r = 1;
+    cat("expanding row",r,"\n");
+    rw = tblMFs[r,];
+    mdl = as.formula(rw$model[1]);
+    ##--fixed effects
+    lstFEs = list();
+    if (hasFEs(mdl)){
+      fFEs = getFEs(mdl);
+      mfFEs = model.frame(fFEs,rw$mf[1][[1]]);  #--model frame
+      if (is.na(rw$contrasts)){
+        mmFEs = gmacs.model.matrix(fFEs,rw$mf[1][[1]]); #--model matrix, but may be "expanded" for missing factors levels
+      } else {
+        mmFEs = stats::model.matrix(fFEs,rw$mf[1][[1]],contrasts.arg=parse(text=rw$contrasts));
+      }
+      #--drop columns involving missing factor levels
+      idxs = which(colSums(abs(mmFEs))>0);
+      if (length(idxs)>0) mmFEs = mmFEs[,idxs,drop=FALSE];
+      #--combine model frame and model matrix
+      mfmmFEs = dplyr::bind_cols(mfFEs,mmFEs);
+      #--identify distinct combinations
+      umfmmFEs = dplyr::distinct(mfmmFEs);
+      #--create table
+      lstFEs = list(fFEs=fFEs,mfFEs=mfFEs,mmFEs=mmFEs,umfmmFEs=umfmmFEs,
+                    mfmmFEs=rw$mf[1][[1]] |> dplyr::inner_join(mfmmFEs));
+      rm(fFEs,mfFEs,mfmmFEs,umfmmFEs);
+    }
+    ##--smooths
+    lstSMs = list();
+    if (hasSMs(mdl)){
+      fSMs = getSMs(mdl);
+      mfSMs = model.frame(fSMs,rw$mf[1][[1]]);  #--model frame
+      mmSMs = gmacs.model.matrix(fSMs,rw$mf[1][[1]]); #--model matrix, but may be "expanded" for missing factors levels
+      #--drop missing factor levels
+      idxs = which(colSums(abs(mmSMs))>0);
+      if (length(idxs)>0) mmSMs = mmSMs[,idxs];
+      #--combine model frame and model matrix
+      mfmmSMs = dplyr::bind_cols(mfSMs,mmSMs);
+      #--identify distinct combinations
+      umfmmSMs = dplyr::distinct(mfmmSMs);
+      #--create table
+      lstSMs = list(fSMs=fSMs,mfSMs=mfSMs,mmSMs=mmSMs,umfmmSMs=umfmmSMs,
+                    mfmmSMs=rw$mf[1][[1]] |> dplyr::inner_join(mfmmSMs));
+      rm(fSMs,mfSMs,mfmmSMs,umfmmSMs);
+    }
+    ##--random effects
+    lstREs = list();
+    if (hasREs(mdl)){
+      fREs = getREs(mdl);
+      mfREs = model.frame(fREs,rw$mf[1][[1]]);  #--model frame
+      mmREs = gmacs.model.matrix(fREs,rw$mf[1][[1]]); #--model matrix, but may be "expanded" for missing factors levels
+      #--drop missing factor levels
+      idxs = which(colSums(abs(mmREs))>0);
+      if (length(idxs)>0) mmREs = mmREs[,idxs];
+      #--combine model frame and model matrix
+      mfmmREs = dplyr::bind_cols(mfREs,mmREs);
+      #--identify distinct combinations
+      umfmmREs = dplyr::distinct(mfmmREs);
+      #--create table
+      lstREs = list(fREs=fREs,mfREs=mfREs,mmREs=mmREs,umfmmREs=umfmmREs,
+                    mfmmREs=rw$mf[1][[1]] |> dplyr::inner_join(mfmmREs));
+      rm(idxs,fREs,mfREs,mfmmREs,umfmmREs);
+    }
+    lstExpMFs[[r]] = tibble::tibble(lstFEs=list(lstFEs=lstFEs),lstSMs=list(lstSMs=lstSMs),lstREs=list(lstREs=lstREs));
+    rm(lstFEs,lstSMs,lstREs);
+  }
+  ##--create tibble with expanded model frames for each parameter
+  tblExpMFs = dplyr::bind_rows(lstExpMFs);
+  ##--create tibble with expansion info for each parameter by appending `tblExpMFs` columnwise to `tblPars`
+  tblExpParams = dplyr::bind_cols(tblParams,tblExpMFs);
+  return(tblExpParams)
+}
+
+#' Insert variable names into an ordered vector
+#'
+#' Adds names not already present in an existing named character vector while
+#' preserving the relative order specified by `newV`.
+#'
+#' @param newV A character vector of variable names in the desired relative
+#'   order.
+#' @param oldV A named character vector whose names are identical to its
+#'   values, or `NULL`.
+#'
+#' @return A named character vector containing the values from `oldV` and any
+#'   missing values from `newV`. Each element is named with its value.
+#' @export
+#'
+#' @examples
+#' oldV <- c(year = "year", sex = "sex");
+#' newV <- c("year", "fleet", "sex");
+#' insertVarNames(newV, oldV);
+insertVarNames <- function(newV, oldV = NULL) {
+  missingV <- newV[!newV %in% unname(oldV)];
+  if (length(missingV) == 0) {
+    return(oldV);
+  }
+  result <- oldV;
+  for (value in missingV) {
+    newPosition <- match(value, newV);
+    followingV <- newV[seq_along(newV) > newPosition];
+    followingPosition <- match(followingV, unname(result), nomatch = 0L);
+    followingPosition <- followingPosition[followingPosition > 0L];
+    value <- stats::setNames(value, value);
+    if (length(followingPosition) == 0) {
+      result <- c(result, value);
+    } else {
+      insertAfter <- min(followingPosition) - 1L;
+      result <- append(result, value, after = insertAfter);
+    }
+  }
+  return(result);
+}
+
+#' Create a fixed-effect parameters table
+#'
+#' Creates and combines fixed-effect parameter rows for all rows of an expanded
+#' parameters specification table.
+#'
+#' @param tblExpPars An expanded selectivity parameter specification table.
+#'   Each row must contain the inputs required by
+#'   [tblParValues_FixedEffects()].
+#'
+#' @return A tibble containing parameter identifiers, model-frame variables,
+#'   initial values, bounds, estimation phases, priors, and labels.
+#' @export
+createParsValsInfo_FixedEffects<-function(tblExpPars){
+  lst  = list();
+  vars = NULL;
+  for (r in 1:nrow(tblExpPars)){
+    #--testing: r = 1;
+    rw = tblExpPars[r,];
+    res = createParValues_FixedEffects(rw); #--list(tbl,vars)
+    vars = insertVarNames(res$vars,vars);
+    lst[[r]] = res$tbl;
+  }
+  tbl = dplyr::bind_rows(lst);
+  tbl = tbl[,c("pid","pidx","param",vars,"init","lb","ub","phs","prior","p1","p2","label")];
+  return(tbl);
+}
+
+#' Create fixed-effect selectivity parameter rows
+#'
+#' Creates fixed-effect parameter rows for one expanded selectivity parameter
+#' specification.
+#'
+#' @param rw A one-row data frame containing `pid`, `param`, `label`, and
+#'   `lstFEs`. The `lstFEs` column must contain fixed-effect model-frame
+#'   information, including `mfFEs` and `umfmmFEs`.
+#'
+#' @return A list with `tbl`, a tibble of fixed-effect parameter rows, and
+#'   `vars`, a character vector naming the model-frame variables.
+#' @export
+createParValues_FixedEffects<-function(rw){
+  lstFEs  = rw$lstFEs$lstFEs;
+  nvar    = ncol(lstFEs$mfFEs);
+  tblVars = lstFEs$umfmmFEs[,1:nvar,drop=FALSE];
+  strVars = names(tblVars);
+  vecVars = apply(tblVars, 1, paste, collapse = "_");
+  tblVars = tblVars |> dplyr::mutate(pid=rw$pid,pidx=dplyr::row_number(),param=rw$param,.before=1);
+  lstVals = list();
+  for (r in 1:nrow(lstFEs$umfmmFEs)){
+    lstVals[[r]] = 
+             tibble::tibble(init=0.0,
+                            lb=-Inf,
+                            ub=Inf,
+                            phs=1,
+                            prior="none",
+                            p1=NA_real_,
+                            p2=NA_real_,
+                            label=paste0(rw$label,"_",vecVars[r]));
+  }
+  tblVals = dplyr::bind_rows(lstVals);
+  tbl = dplyr::bind_cols(tblVars,tblVals)
+  return(list(tbl=tbl,vars=strVars));
+}
+

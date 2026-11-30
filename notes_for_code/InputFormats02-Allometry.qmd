@@ -1,0 +1,52 @@
+---
+title: "Input specs for allometry"
+author: "William T. Stockhausen"
+format: html
+---
+```{r}
+devtools::load_all(quiet=TRUE);
+dirPrj = ".";
+if (rstudioapi::isAvailable())
+  dirPrj = file.path(rstudioapi::getActiveProject(),"notes_for_code");
+cat(paste0("Using base folder '",dirPrj,"'\n"));
+```
+
+## Input specifications for allometry
+
+Allometric relations for crab weight-at-size can be specified either parametrically or as an array, with values indexed by relevant model dimensions.
+
+### Example 1: specification by array
+
+For this example, model dimensions are specified as in the first example of model dimensions ().
+
+
+```{r}
+#| echo: false
+#| results: asis
+```
+
+```{r}
+```
+
+### Example 2
+
+Sizes (`z`) are nested withn sex (`x`) in the following example.
+
+```{r}
+#| echo: false
+#| results: asis
+example_file = file.path(dirPrj,"example_ModelDimensions-02.R");
+if (!file.exists(example_file)) {
+  stop(paste0("file path is incorrect: ",example_file));
+} else {
+  example_code = readLines(example_file,warn=FALSE);
+  example_code = paste("```{r,eval+FALSE}\n",paste(example_code,collapse="\n"),"\n```\n",sep="");
+  source(example_file,local=knitr::knit_global());
+}
+```
+
+```{r}
+if (exists("dimsAll"))
+  kableExtra::kbl(dimsAll |> dplyr::arrange(f,y,s,z,x,m,c) |> head(n=200),booktabs=TRUE,longtable=TRUE);
+```
+

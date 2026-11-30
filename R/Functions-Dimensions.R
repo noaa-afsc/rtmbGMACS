@@ -1,3 +1,30 @@
+#' Create model dimensions
+#'
+#' Creates all combinations of the supplied dimension values. Missing model
+#' dimensions are added with the value `"undetermined"`, and columns that are
+#' not recognized model dimensions are removed.
+#'
+#' @param ... Named vectors of dimension values passed to
+#'   [tidyr::expand_grid()]. Names should be model dimensions returned by
+#'   [getDimNames()].
+#'
+#' @return A tibble containing the model dimensions returned by [getDimNames()]
+#'   in standard order.
+#' @export
+#'
+#' @examples
+#' create_model_dimensions(y = 2020:2021, x = c("male", "female"))
+create_model_dimensions<-function(...){
+  tmp = tidyr::expand_grid(...);
+  dimensions = getDimNames();
+  missing_dimensions = setdiff(dimensions,names(tmp));
+  for (dimension in missing_dimensions){
+    tmp[[dimension]] = "undetermined";
+  }
+  tmp = dplyr::select(tmp,dplyr::all_of(dimensions));
+  return(tmp);
+}
+
 #' @title Get standard population dimensions as a tibble 
 #' @description Function to get standard population dimensions as a tibble. 
 #' @returns A [tibble::tibble] with columns "variable" and "description" 
@@ -25,7 +52,7 @@ getTbl_PopDimsStd<-function(){
 getTbl_PopDimsXtra<-function(){
   tbl = tibble::tribble(~dimension,~description,
                         "r","region or area",
-                        "a","age",
+                        "a","cohort age",
                         "p","post-molt age"
                        );
   return(tbl);
@@ -52,7 +79,7 @@ getTbl_StdModDims<-function(){
 #' @return character vector with model dimension names
 #' @export
 getDimNames<-function(){
-  return(c("f","y","s","r","x","m","p","z"));
+  return(c("y","s","f","r","a","p","x","m","c","z"));
 }
 
 #' @title Get which model dimensions are identified in a character vector

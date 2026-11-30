@@ -1,3 +1,44 @@
+.functions_sel<-c("sel_logistic","sel_stacked_logistic","sel_logistic95","sel_logistic1",
+                 "sel_cofficients","sel_nonparametric","sel_uniform","sel_declining_logistic",
+                 "sel_dbl_normal3","sel_dbl_normal4","sel_dbl_normal4a","sel_dbl_normal_plateau",
+                 "sel_asc_normal","sel_cubic_spline");
+
+#' Evaluate a selectivity function by name
+#'
+#' Resolves and evaluates a supported selectivity function using a vector of
+#' sizes, parameter values, and optional constants.
+#'
+#' @param function_name A single character string naming a supported
+#'   selectivity function.
+#' @param z data: Numeric vector of sizes at which to evaluate the function.
+#' @param parameter_values param: Numeric vector of parameter values supplied
+#'   as the second argument to the selectivity function.
+#' @param constants data: Optional vector of constants supplied as the third
+#'   argument to the selectivity function. The default is `NULL`.
+#'
+#' @return The values calculated by the named selectivity function.
+#' @keywords rtmbFunction selectivity
+#' @export
+#'
+#' @examples
+#' calc_sel_function(
+#'   function_name = "sel_logistic",
+#'   z = seq(20, 100, by = 10),
+#'   parameter_values = c(50, 8)
+#' )
+calc_sel_function = function(function_name,z,parameter_values,constants=NULL){
+    if (!is.character(function_name)||length(function_name)!=1L||is.na(function_name)){
+      stop("'function_name' must be a single non-missing character string.");
+    }
+    if (!(function_name %in% .functions_sel)){
+      stop(paste0("'",function_name,"' is not a valid selectivity function name."));
+    }
+
+    fcn = match.fun(function_name);
+    if (is.null(constants)) return(fcn(z,parameter_values));
+    return(fcn(z,parameter_values,constants));
+};
+
 #' Logistic selectivity
 #'
 #' Calculates logistic selectivity using the GMACS `LogisticCurve` parameterization.

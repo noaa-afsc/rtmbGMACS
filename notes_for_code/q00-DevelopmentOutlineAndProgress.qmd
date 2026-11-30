@@ -1,0 +1,154 @@
+---
+title: "rtmbGMACS Development Outline and Progress"
+engine: knitr
+author:
+- name: William T. Stockhausen
+  affiliations:
+    - id: afsc-refm
+      name: "Alaska Fisheries Science Center"
+      department: "Resource Ecology and Fisheries Management"
+      address: 
+        - "7600 Sand Point Way N.E."
+        - "Seattle, Washington 98115-6349"
+fontsize: 11pt 
+number-sections: true
+yml_rticles_opts:
+  chapter_numbering: alphabetic
+  section_numbering: alphabetic
+  subsection_numbering: arabic
+number-depth: 5
+crossref:
+  chapters: false      # prepend label reference numbers by chapter number?
+  fig-title: Figure    # for caption: default is "Figure")
+  tbl-title: Table     # for caption: default is "Table")
+  title-delim: "."     # for caption: default is ":")
+  fig-prefix: Figure   # for in-text (use [-@fig-ref] to drop prefix in text)
+  tbl-prefix: Table    # for in-text (use [-@tbl-ref] to drop prefix in text)
+  fig-labels: arabic    # options are arabic, roman, roman i, alpha x, alpha X; latter two starting from x/X
+  tbl-labels: arabic    # options are arabic, roman, roman i, alpha x, alpha X; latter two starting from x/X
+  subref-labels: alpha a # options are arabic, roman, roman i, alpha x, alpha X; latter two starting from x/X
+  ref-hyperlink: true    # references are hyperlinked if true
+format: 
+  html: 
+    df-print: paged
+    toc: true
+    toc-location: right
+    fig-width: 8
+    fig-asp: 0.4
+    fig-dpi: 100
+    embed-resources: true
+    include-in-header: /Users/williamstockhausen/Work/Programming/R/Library/wtsQMD/files/in-line_math_mode.html
+  pdf:
+    documentclass: scrartcl
+    toc: false
+    fig-crop: false
+    keep-tex: false
+    geometry:
+      - left=1.0in
+      - right=1.0in
+      - top=1.0in
+      - bottom=1.0in
+      - textwidth=6.5in
+      - showframe=false
+    include-in-header:  
+      - text: |
+          \usepackage{placeins} 
+          \extrafloats{500}
+          \maxdeadcycles=10000
+          \usepackage{fontspec}
+          \usepackage{multicol}
+          \usepackage{hhline}
+          \ifdefined\Oldarrayrulewidth\else\newlength\Oldarrayrulewidth\fi
+          \ifdefined\Oldtabcolsep\else\newlength\Oldtabcolsep\fi
+          % \usepackage{nopageno}
+---
+```{r}
+#| echo: false
+#| output: asis
+  quarto::write_yaml_metadata_block(
+    date=format(Sys.time(), "%b %e, %Y"),
+    `reference-location`="document",
+    bibliography=path.expand("~/Work/Projects/Bibliography/AllRefs.bib"),
+    csl=system.file("files/CJFAS.csl",package="wtsQMD"),
+    `link-citations`=TRUE,
+    format=list(html=list(`include-in-header`=system.file("files/in-line_math_mode.html",package="wtsQMD")),
+                pdf=list(file=system.file("files/ltx_ExtraLatexIncludes.tex",package="wtsQMD"))
+                )
+  )
+```
+
+## Model dimensions and structure
+  - [] dimensions
+    - [] years
+    - [] seasons 
+    - [] fleets
+
+## Parameters structure
+  - [] initial population
+    - [] estimable parameters
+    - [] functions
+    - [] fixed values
+  - [] allometry
+  - [] recruitment
+    - [] time series
+      - [] mean
+      - [] devs
+    - [] size distribution
+    - [] stage distribution
+      - [] mean
+      - [] devs
+  - [] growth
+    - [] molting 
+    - [] growth
+    - [] maturity
+  - [] natural mortality
+  - [] movement
+  - [] selectivity/retention/availability
+  - [] fisheries
+    - [] capture/fishing mortality rates
+    - [] discard mortalities
+  - [] surveys
+    - [] fully-selected q's
+
+## Data
+  - [] fleets
+    - [] retained catch
+    - [] discard/total catch
+    - [] index catch
+    - [] size composition
+  - [] maturity
+  - [] growth
+  - [] tagging
+  - [] prior probabilities structure
+
+## Objective function
+  - [] function evaluation
+  - population processes
+    - [] initialization
+    - [] time-stepping dynamics
+      - [] annual
+        - [] seasonal
+          - [] molting/growth/maturity
+          - [] mortality
+          - [] movement
+          - [] fisheries
+          - [] surveys
+  - likelihood components
+    - [] fisheries
+      - [] catch abundance/biomass
+      - [] size compositions
+    - [] index data
+      - [] catch abundance/biomass
+      - [] size compositions
+    - [] allometric data
+    - [] maturity data
+    - [] growth data
+    - [] tagging data
+  - prior probabilities
+    - [] parameters
+    - [] functions
+
+## Management quantities
+
+
+

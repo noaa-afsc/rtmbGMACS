@@ -1,0 +1,78 @@
+---
+title: "Input specs for model dimensions"
+author: "William T. Stockhausen"
+format: html
+---
+```{r}
+devtools::load_all(quiet=TRUE);
+dirPrj = ".";
+if (rstudioapi::isAvailable())
+  dirPrj = file.path(rstudioapi::getActiveProject(),"notes_for_code");
+cat(paste0("Using base folder '",dirPrj,"'\n"));
+```
+
+## Input specifications for model dimensions
+
+Specifying model dimensions consists of specifying values for the following indices: 
+
+  1. y: years
+  2. s: seasons
+  3. f: fleets
+  4. r: region
+  5. a: cohort age
+  6. p: post-molt age
+  6. x: sex
+  7. m: maturity state
+  8. c: shell condition
+  9. z: size (carapace width or length)
+
+If not explicitly specificed, all of the inidices except `y`, `s`, `f`, and `z` take the value "undetermined". `y`, and `z` take 0 as their default values. `z` takes 1 as its default value. `f` takes "none" as its default value.
+
+Any of the indices can be explicitly specified as a numeric or character vector. Each of the indices will be converted to a factor, but `y`, `s`, `a`, `p`, and `z` are regarded as inherently numeric and the associated factor levels will be converted to numeric values when appropriate. 
+
+Values for the model indices may be specified individually as vectors (example 1) or hierarchically as nested lists (example 2).
+
+### Example 1
+
+All dimensions are fully crossed in the following example (`r`, `a`, and `p` are implicitly defined as "undetermined").
+
+```{r}
+#| echo: false
+#| results: asis
+example_file = file.path(dirPrj,"example_ModelDimensions-01.R");
+if (!file.exists(example_file)) {
+  stop(paste0("file path is incorrect: ",example_file));
+} else {
+  example_code = readLines(example_file,warn=FALSE);
+  example_code = paste("```{r,eval+FALSE}\n",paste(example_code,collapse="\n"),"\n```\n",sep="");
+  source(example_file,local=knitr::knit_global());
+}
+```
+
+```{r}
+if (exists("dimsAll"))
+  kableExtra::kbl(dimsAll |> dplyr::arrange(f,y,s,z,x,m,c) |> head(n=200),booktabs=TRUE,longtable=TRUE);
+```
+
+### Example 2
+
+Sizes (`z`) are nested withn sex (`x`) in the following example.
+
+```{r}
+#| echo: false
+#| results: asis
+example_file = file.path(dirPrj,"example_ModelDimensions-02.R");
+if (!file.exists(example_file)) {
+  stop(paste0("file path is incorrect: ",example_file));
+} else {
+  example_code = readLines(example_file,warn=FALSE);
+  example_code = paste("```{r,eval+FALSE}\n",paste(example_code,collapse="\n"),"\n```\n",sep="");
+  source(example_file,local=knitr::knit_global());
+}
+```
+
+```{r}
+if (exists("dimsAll"))
+  kableExtra::kbl(dimsAll |> dplyr::arrange(f,y,s,z,x,m,c) |> head(n=200),booktabs=TRUE,longtable=TRUE);
+```
+

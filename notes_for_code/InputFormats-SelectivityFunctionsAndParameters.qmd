@@ -8,7 +8,7 @@ devtools::load_all();
 ```
 
 ## Input specifications for selectivity/retention/availability paraemters and functions
-Specifying selectivity and retention functions consists of three steps: 
+Specifying selectivity and retention functions consists of two steps: 
 
   1. specify parameter values
   2. specify functions and related parameter values
@@ -25,11 +25,20 @@ dim_f = text_to_factor(c("TCF","SCF"));
 dim_x = text_to_factor(c("M","F"));
 dim_m = text_to_factor(c("imm","mat"));
 dim_c = text_to_factor(c("ns","os"));
-dim_zc = seq(25,185,5); #--size cutpoints
-dim_zb = calcBinCenters(dim_zc);
+dim_zc_m = seq(25,185,5); #--male size cutpoints
+dim_zb_m = calcBinCenters(dim_zc_m);
+dim_zc_f = seq(25,135,5); #--female size cutpoints
+dim_zb_f = calcBinCenters(dim_zc_f);
+
+dims_Mz = tidyr::expand_grid(tidyr::expand_grid(x=dim_x) |> dplyr::filter(x=="M"),
+                              z=dim_zb_m);
+dims_Fz = tidyr::expand_grid(tidyr::expand_grid(x=dim_x) |> dplyr::filter(x=="F"),
+                              z=dim_zb_f);
+dims_xz = dplyr::bind_rows(dims_Mz,dims_Fz);
+
 dimsYS = tidyr::expand_grid(y=dim_y,s=dim_s);
 dimsF  = tidyr::expand_grid(f=dim_f);
-dimsPD = tidyr::expand_grid(x=dim_x,m=dim_m,c=dim_c,z=dim_zb);
+dimsPD = tidyr::expand_grid(dims_xz,m=dim_m,c=dim_c) |> dplyr::select(x,m,c,z);
 dimsAll = tidyr::expand_grid(dimsYS,dimsF,dimsPD);
 ```
 
@@ -84,18 +93,18 @@ lstMFs$tblPDs_female = lstMFs$tblPDs_x |> dplyr::filter(x=="F"); #--females only
 ```{r}
 ##--create table linking model frames with fixed effects, environmental covariates, and random effects for selectivity/retention parameters
 str = paste0("
- pid   param    MF                                     model     contrasts  label
-  1    z50     [tblYS_TCF;..tblFs_TCF;tblPDs_x]       ~0+x:f:tb  NA         TCF_sel_z50
-  2    width   [tblYS_TCF;..tblFs_TCF;tblPDs_male]    ~0+x:f:tb  NA         TCF_sel_width_males
-  3    width   [tblYS_TCF;..tblFs_TCF;tblPDs_female]  ~0+f:tb    NA         TCF_sel_width_females
-  4    ascW    [tblYS_SCF;..tblFs_SCF;tblPDs_male]    ~0+f:tb    NA         sel_ascending_width_SCF_males
-  5    mode    [tblYS_SCF;..tblFs_SCF;tblPDs_male]    ~0+f:tb    NA         sel_mode_width_SCF_males
-  6    dscW    [tblYS_SCF;..tblFs_SCF;tblPDs_male]    ~0+f:tb    NA         sel_descending_width_SCF_males
-  7    z50     [tblYS_SCF;..tblFs_SCF;tblPDs_female]  ~0+f:tb    NA         sel_z50_SCF_females
-  8    width   [tblYS_SCF;..tblFs_SCF;tblPDs_female]  ~0+f:tb    NA         sel_width_SCF_females
-  9    z50     [tblYS_retZ1;tblFs_TCF;tblPDs_male]    ~0+f:tb    NA         ret_z50_TCF_males
- 10    width   [tblYS_retW1;tblFs_TCF;tblPDs_male]    ~0+f:tb1   NA         ret_width_TCF_males
- 11    z50     [tblYS_retZ2;tblFs_TCF;tblPDs_male]    ~0+f:tb    NA         ret_z50_TCF_males
+ pid   param    MF                                     model       contrasts  label
+  1    z50     [tblYS_TCF;..tblFs_TCF;tblPDs_x]       ~0+x:f:tb    NA         TCF_sel_z50
+  2    width   [tblYS_TCF;..tblFs_TCF;tblPDs_male]    ~0+x:f:tb    NA         TCF_sel_width_males
+  3    width   [tblYS_TCF;..tblFs_TCF;tblPDs_female]  ~0+x:f:tb    NA         TCF_sel_width_females
+  4    ascW    [tblYS_SCF;..tblFs_SCF;tblPDs_male]    ~0+x:f:tb    NA         sel_ascending_width_SCF_males
+  5    mode    [tblYS_SCF;..tblFs_SCF;tblPDs_male]    ~0+x:f:tb    NA         sel_mode_width_SCF_males
+  6    dscW    [tblYS_SCF;..tblFs_SCF;tblPDs_male]    ~0+x:f:tb    NA         sel_descending_width_SCF_males
+  7    z50     [tblYS_SCF;..tblFs_SCF;tblPDs_female]  ~0+x:f:tb    NA         sel_z50_SCF_females
+  8    width   [tblYS_SCF;..tblFs_SCF;tblPDs_female]  ~0+x:f:tb    NA         sel_width_SCF_females
+  9    z50     [tblYS_retZ1;tblFs_TCF;tblPDs_male]    ~0+x:f:tb    NA         ret_z50_TCF_males
+ 10    width   [tblYS_retW1;tblFs_TCF;tblPDs_male]    ~0+x:f:tb1   NA         ret_width_TCF_males
+ 11    z50     [tblYS_retZ2;tblFs_TCF;tblPDs_male]    ~0+x:f:tb    NA         ret_z50_TCF_males
 ")
 tblSelPars = readr::read_csv(str |> whitespace_groups_to_commas(),progress=FALSE,show_col_types=FALSE);
 cap = "tblSelPars, a tibble describing selectivity/retention/availability parameters."
@@ -185,7 +194,7 @@ for (r in 1:nrow(tblExpSelPars)){
 ```
 
 ```{r}
-tblSelParsValsInfo_FEs = tblSelParsValsInfo_FixedEffects(tblExpSelPars) |> 
+tblSelParsValsInfo_FEs = createSelParsValsInfo_FixedEffects(tblExpSelPars) |> 
                            dplyr::mutate(pvid=dplyr::row_number(),.before=1);
 cap = "Table defining selectivity/retention parameter initial values, bounds, estimation phase, and prior probability characteristics."
 str = paste0(
@@ -202,31 +211,31 @@ str = paste0(
      3     1   F  TCF  1   40 
      3     2   F  TCF  2   50 
      3     3   F  TCF  3   60 
-     4     1  NA  SCF  1   20 
-     4     2  NA  SCF  2   30 
-     4     3  NA  SCF  3   40 
-     5     1  NA  SCF  1   90 
-     5     2  NA  SCF  2  100 
-     5     3  NA  SCF  3   80 
-     6     1  NA  SCF  1   20 
-     6     2  NA  SCF  2   30 
-     6     3  NA  SCF  3   40 
-     7     1  NA  SCF  1   80 
-     7     2  NA  SCF  2   80 
-     7     3  NA  SCF  3   80 
-     8     1  NA  SCF  1   20 
-     8     2  NA  SCF  2   20 
-     8     3  NA  SCF  3   20 
-     9     1  NA  TCF  1  145 
-     9     2  NA  TCF  3  130 
-    11     1  NA  TCF  2  125 
+     4     1   M  SCF  1   20 
+     4     2   M  SCF  2   30 
+     4     3   M  SCF  3   40 
+     5     1   M  SCF  1   90 
+     5     2   M  SCF  2  100 
+     5     3   M  SCF  3   80 
+     6     1   M  SCF  1   20 
+     6     2   M  SCF  2   30 
+     6     3   M  SCF  3   40 
+     7     1   F  SCF  1   80 
+     7     2   F  SCF  2   80 
+     7     3   F  SCF  3   80 
+     8     1   F  SCF  1   20 
+     8     2   F  SCF  2   20 
+     8     3   F  SCF  3   20 
+     9     1   M  TCF  1  145 
+     9     2   M  TCF  3  130 
+    11     1   M  TCF  2  125 
 "
 );
 tblSelParInits1 = readr::read_csv(str |> whitespace_groups_to_commas(),progress=FALSE,show_col_types=FALSE);
 str = paste0(
 " pid  pidx  x   f   tb1  init 
-   10     1  NA  TCF  1   15 
-   10     2  NA  TCF  2   10 
+   10     1  M  TCF  1   15 
+   10     2  M  TCF  2   10 
 ");
 tblSelParInits2 = readr::read_csv(str |> whitespace_groups_to_commas(),progress=FALSE,show_col_types=FALSE);
 tblSelParInits = dplyr::bind_rows(tblSelParInits1,tblSelParInits2) |> 
@@ -259,6 +268,8 @@ kableExtra::kbl(tblSelFcns,booktabs=TRUE,longtable=TRUE,caption=cap);
 
 ### Evaluation 
 
+#### Extract parameter values for each function evaluation
+
 ```{r}
 tblSPIs = tblSelParInits |> dplyr::select(!pidx);
 lstSelFcnsVals = list();
@@ -288,13 +299,56 @@ for (fid_ in 1:nrow(tblSelFcns)){
 } #--loop over fid
 ```
 
-
+#### Evaluate the selectivity and retention functions.
 
 ```{r}
-cap = paste0("lstSelFcns, a list with each tibble element describing the parameters for a selectivity/retention/availability function used in the model. Unless noted explicitly, availability is assumed to be 1 for all crabs.");
-for (i in 1:length(lstSelFcns)){
-  testing: i = 1;
-  tblSelFcnParams = lstSelFcns[[i]];
-  kableExtra::kbl(tblSelFcnParams,booktabs=TRUE,longtable=TRUE,caption=cap);
+  lst = list();
+  for (i in 1:length(lstSelFcnsVals)){
+    #--testing: i = 1;
+    tbl = lstSelFcnsVals[[i]];
+    lst1 = list();
+    for (r in 1:nrow(tbl)){
+      #--testing r = 1;
+      rw = tbl[r,];
+      nf = ncol(rw)-6;
+      fcs = names(rw)[5+1:nf];
+      tblFCs = (rw[,fcs] |> dplyr::inner_join(dimsPD))[,c(fcs,"z")] |> 
+                 dplyr::distinct();
+      rw$z = list(z=tblFCs$z);
+      rw$vals = list(vals=calc_sel_function(rw$`function`,rw$z[[1]],rw$par_vals[[1]]));
+      lst1[[r]] = rw;
+    }
+    lst[[i]] = dplyr::bind_rows(lst1);
+  }
+  lstSelFcnsVals = lst;
+  rm(lst);
+```
+
+```{r}
+require(ggplot2);
+for (i in 1:length(lstSelFcnsVals)){
+  #--testing: i = 1;
+  tbl = lstSelFcnsVals[[i]];
+  lst = list();
+  for (r in 1:nrow(tbl)){
+    #-testing: r = 1;
+    rw = tbl[r,];
+    nf = ncol(rw)-8;
+    fcs = names(rw)[5+1:nf];
+    lbl = paste(fcs[1],rw[1,fcs[1]],sep=": "); ctr = 2;
+    while(ctr<=length(fcs)){
+      lbl=paste(lbl,paste(fcs[ctr],rw[1,fcs[ctr]],sep=": "),sep="; ");
+      ctr=ctr+1;
+    }
+    lst[[r]] = tibble::tibble(z=rw$z[[1]],y=rw$vals[[1]],lbl=lbl);
+  }
+  tbl2 = dplyr::bind_rows(lst);
+  p = ggplot(tbl2,aes(x=z,y=y,colour=lbl)) + geom_line() + geom_point() + 
+        geom_hline(yintercept=0,linetype=3) + 
+        scale_y_continuous(limits=c(0,1)) + 
+        labs(x="size",y="selectivity",colour="category") + 
+        wtsPlots::getStdTheme() + wtsPlots::setLegendPosition_UpperLeft();
+  cap = tbl$label[1];
+  wtsQMD::printGGplot(p,cap=cap);
 }
 ```
