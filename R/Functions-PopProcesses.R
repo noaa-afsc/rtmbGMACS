@@ -16,7 +16,7 @@
 #' @examples
 #' # w = a*z^b;
 #' allom_w_at_z1(z = c(50, 75, 100), params = c(a=0.01, b=3))
-allom_w_at_1<-function(z,params,constants=NULL){
+allom_w_at_z1<-function(z,params,constants=NULL){
   w = params[1]*z^params[2];
   return(w);
 }
@@ -37,7 +37,7 @@ allom_w_at_1<-function(z,params,constants=NULL){
 #' @examples
 #' # w = a*exp(b*log(z));
 #' allom_w_at_z2(z = c(50, 75, 100), params = c(a=0.01, b=3))
-allom_w_at_2<-function(z,params,constants=NULL){
+allom_w_at_z2<-function(z,params,constants=NULL){
   w = params[1]*exp(params[2]*log(z));
   return(w);
 }
@@ -58,7 +58,7 @@ allom_w_at_2<-function(z,params,constants=NULL){
 #' @examples
 #' # w = exp(a+b*log(z));
 #' allom_w_at_z3(z = c(50, 75, 100), params = c(a=log(0.01), b=3))
-allom_w_at_3<-function(z,params,constants=NULL){
+allom_w_at_z3<-function(z,params,constants=NULL){
   w = exp(params[1]+params[2]*log(z));
   return(w);
 }
