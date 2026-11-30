@@ -388,9 +388,9 @@ createParsValsInfo_FixedEffects<-function(tblExpPars){
   return(tbl);
 }
 
-#' Create fixed-effect selectivity parameter rows
+#' Create fixed-effect parameter rows
 #'
-#' Creates fixed-effect parameter rows for one expanded selectivity parameter
+#' Creates fixed-effect parameter rows for one expanded parameter
 #' specification.
 #'
 #' @param rw A one-row data frame containing `pid`, `param`, `label`, and

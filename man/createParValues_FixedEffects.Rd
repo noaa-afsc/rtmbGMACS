@@ -2,7 +2,7 @@
 % Please edit documentation in R/Functions-ParameterInput.R
 \name{createParValues_FixedEffects}
 \alias{createParValues_FixedEffects}
-\title{Create fixed-effect selectivity parameter rows}
+\title{Create fixed-effect parameter rows}
 \usage{
 createParValues_FixedEffects(rw)
 }
@@ -16,6 +16,6 @@ A list with `tbl`, a tibble of fixed-effect parameter rows, and
   `vars`, a character vector naming the model-frame variables.
 }
 \description{
-Creates fixed-effect parameter rows for one expanded selectivity parameter
+Creates fixed-effect parameter rows for one expanded parameter
 specification.
 }

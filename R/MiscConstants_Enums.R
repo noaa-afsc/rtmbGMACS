@@ -81,8 +81,8 @@ getValidCovStructs<-function(){
 #'@return returns named character vector with names of valid smooths
 #'@export
 getValidSmooths<-function(){
-  .valid_smooths <- c("s",
-                      "ti");
+  .valid_smooths <- c(s="s",
+                      ti="ti");
   return(.valid_smooths);
 }
 
@@ -99,3 +99,49 @@ getValidSimCodes<-function(){
   return(.valid_simcodes);
 }
 
+#'@title Named character vector of valid allometric functions
+#'@return returns named character vector with names of valid allometric
+#'@export
+getValidFunctions_Allometry<-function(){
+  .valid_functions <- c(
+  allom_w_at_z1 = "allom_w_at_z1",    # w=a*z^b
+  allom_w_at_z2 = "allom_w_at_z2",    # w=a*exp(b*log(z))
+  allom_w_at_z3 = "allom_w_at_z3"     # w=exp(a+b*log(z))
+  )
+  return(.valid_functions);
+}
+
+#'@title Named character vector of valid size-at-recruitment functions
+#'@return returns named character vector with names of valid size-at-recruitment
+#'@export
+getValidFunctions_SizeAtRecruitment<-function(){
+  .valid_functions <- c(
+  rec_z_gmacs   = "rec_z_gmacs",    #--standard gmacs 
+  rec_z_tcsam02 = "rec_z_tcsam02"   #--tcsam02 variant 
+  )
+  return(.valid_functions);
+}
+
+#'@title Named character vector of valid allometric functions
+#'@return returns named character vector with names of valid allometric
+#'@export
+getValidFunctions_Selectivity<-function(){
+  .valid_functions<-c(
+    sel_logistic = "sel_logistic",
+    sel_stacked_logistic = "sel_stacked_logistic",
+    sel_logistic95 = "sel_logistic95",
+    sel_logistic1 = "sel_logistic1",
+    sel_cofficients = "sel_cofficients",
+    sel_nonparametric = "sel_nonparametric",
+    sel_uniform = "sel_uniform",
+    sel_declining_logistic = "sel_declining_logistic",
+    sel_dbl_normal3 = "sel_dbl_normal3",
+    sel_dbl_normal4 = "sel_dbl_normal4",
+    sel_dbl_normal4a = "sel_dbl_normal4a",
+    sel_dbl_normal_plateau = "sel_dbl_normal_plateau",
+    sel_asc_normal = "sel_asc_normal",
+    sel_cubic_spline = "sel_cubic_spline"
+  );
+  return(.valid_functions);
+}
+  
