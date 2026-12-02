@@ -4,7 +4,7 @@
 \alias{prior_lognormal}
 \title{Log-density of a lognormal prior}
 \usage{
-prior_lognormal(x, mean, cv)
+prior_lognormal(x, mean = 0, cv = 1)
 }
 \arguments{
 \item{x}{param: Numeric vector of values at which to evaluate the prior.}
@@ -20,7 +20,11 @@ A numeric vector of log-density values with the same length as `x`.
 Evaluates a lognormal log-density parameterized by its arithmetic-scale mean
 and coefficient of variation.
 }
+\details{
+The returned value should be \bold{subtracted} when minimizing an objective function.
+}
 \examples{
 prior_lognormal(x = 10, mean = 12, cv = 0.2)
 }
-\keyword{rtmbFunction}
+\keyword{priors}
+\keyword{rtmbFunction,}

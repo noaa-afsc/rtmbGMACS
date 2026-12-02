@@ -7,7 +7,7 @@
 getValidFunctions_Allometry()
 }
 \value{
-returns named character vector with names of valid allometric
+returns named character vector with names of valid allometric functions
 }
 \description{
 Named character vector of valid allometric functions

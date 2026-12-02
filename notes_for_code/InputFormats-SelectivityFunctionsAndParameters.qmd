@@ -277,7 +277,7 @@ for (fid_ in 1:nrow(tblSelFcns)){
   #--testing: fid_ = 1;
   rw = tblSelFcns[fid_,];
   fid = rw$fid;
-  pids = parseBlocks(rw$pids);
+  pids = parseBlock(rw$pids);
   npid = length(pids);
 
   tblPars = tblSPIs |> dplyr::filter(pid %in% pids) |> 

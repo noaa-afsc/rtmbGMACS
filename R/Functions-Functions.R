@@ -20,7 +20,7 @@
 #'   z = seq(20, 100, by = 10),
 #'   parameter_values = c(50, 8)
 #' )
-calc_function = function(function_name,z,parameter_values,constants=NULL){
+calc_function<-function(function_name,z,parameter_values,constants=NULL){
     if (!is.character(function_name)||length(function_name)!=1L||is.na(function_name)){
       stop("'function_name' must be a single non-missing character string.");
     }
@@ -53,7 +53,7 @@ calc_function = function(function_name,z,parameter_values,constants=NULL){
 #'   z = seq(20, 100, by = 10),
 #'   parameter_values = c(50, 8)
 #' )
-calc_sel_function = function(function_name,z,parameter_values,constants=NULL){
+calc_sel_function<-function(function_name,z,parameter_values,constants=NULL){
     if (!is.character(function_name)||length(function_name)!=1L||is.na(function_name)){
       stop("'function_name' must be a single non-missing character string.");
     }
@@ -84,7 +84,7 @@ calc_sel_function = function(function_name,z,parameter_values,constants=NULL){
 #' v = f(z,c(a=0.01, b=3));
 #' ggplot(data.frame(size=z,weight=v),aes(x=size,y=weight)) + geom_line() + geom_point() + geom_hline(yintercept=0,linetype=3);
 #'
-get_allometry_function = function(function_name){
+get_allometry_function<-function(function_name){
     if (!is.character(function_name)||length(function_name)!=1L||is.na(function_name)){
       stop("'function_name' must be a single non-missing character string.");
     }
@@ -123,7 +123,7 @@ get_allometry_function = function(function_name){
 #'      );
 #' ggplot(data.frame(size=z,weight=v),aes(x=size,y=weight)) + geom_line() + geom_point() + geom_hline(yintercept=0,linetype=3);
 #'
-calc_allometry_function = function(function_name,z,parameter_values,constants=NULL){
+calc_allometry_function<-function(function_name,z,parameter_values,constants=NULL){
     if (!is.character(function_name)||length(function_name)!=1L||is.na(function_name)){
       stop("'function_name' must be a single non-missing character string.");
     }
@@ -135,3 +135,34 @@ calc_allometry_function = function(function_name,z,parameter_values,constants=NU
     if (is.null(constants)) return(fcn(z,parameter_values));
     return(fcn(z,parameter_values,constants));
 };
+
+#' Get a prior probability function by name
+#'
+#' Returns a supported prior probability function given its name.
+#'
+#' @param function_name A single character string naming a supported
+#'   prior probability function.
+#'
+#' @return The function itself.
+#' @keywords rtmbFunction priors
+#' @export
+#'
+#' @examples
+#' require(ggplot2);
+#' vals = seq(20, 100,by=10);
+#' f    = get_prior_function("prior_normal");
+#' prbs = f(z,50,0.2);
+#' ggplot(data.frame(value=vals,nll=prbs),aes(x=value,y=prbs)) + geom_line() + geom_point();
+#'
+get_prior_function<-function(function_name){
+    if (!is.character(function_name)||length(function_name)!=1L||is.na(function_name)){
+      stop("'function_name' must be a single non-missing character string.");
+    }
+    if (!(function_name %in% getValidFunctions_Priors())){
+      stop(paste0("'",function_name,"' is not a valid prior probability function name."));
+    }
+
+    fcn = match.fun(function_name);
+    return(fcn);
+};
+

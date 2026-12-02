@@ -98,7 +98,7 @@ for (fid_ in 1:nrow(tblAllomFcns)){
   #--testing: fid_ = 1;
   rw = tblAllomFcns[fid_,];
   fid = rw$fid;
-  pids = parseBlocks(rw$pids);
+pids = parseBlock(rw$pids);
   npid = length(pids);
 
   tblPars = tblAPIs |> dplyr::filter(pid %in% pids) |> 

@@ -100,13 +100,25 @@ getValidSimCodes<-function(){
 }
 
 #'@title Named character vector of valid allometric functions
-#'@return returns named character vector with names of valid allometric
+#'@return returns named character vector with names of valid allometric functions
 #'@export
 getValidFunctions_Allometry<-function(){
   .valid_functions <- c(
   allom_w_at_z1 = "allom_w_at_z1",    # w=a*z^b
   allom_w_at_z2 = "allom_w_at_z2",    # w=a*exp(b*log(z))
   allom_w_at_z3 = "allom_w_at_z3"     # w=exp(a+b*log(z))
+  )
+  return(.valid_functions);
+}
+
+#'@title Named character vector of valid prior probability functions
+#'@return returns named character vector with names of valid prior probability functions
+#'@export
+getValidFunctions_Priors<-function(){
+  .valid_functions <- c(
+  prior_none = "prior_none",           # 
+  prior_lognormal = "prior_lognormal", # 
+  prior_normal = "prior_normal"        # 
   )
   return(.valid_functions);
 }
@@ -144,4 +156,27 @@ getValidFunctions_Selectivity<-function(){
   );
   return(.valid_functions);
 }
-  
+
+#'@title Named character vector for non-dimension column names and types in a 
+#' fixed effects parameters header
+#'@return returns named character vector
+#'@details If `v` is the returned vector, `names(v)` gives the column names, 
+#' `v` gives the column types as single-letter values suitable for using as 
+#' `col_types` in [readr:read_csv].
+#'@examples
+#' getParamInitsHeader_FEs();
+#'@export
+getParamInitsHeader_FEs<-function(){
+  .hdr <- c("pid"="i",
+            "pidx"="i",
+            "init"="d",
+            "lb"="d",
+            "ub"="d",
+            "phs"="i",
+            "prior"="c",
+            "p1"="d",
+            "p2"="d",
+            "label"="c")
+  return(.hdr);
+}
+

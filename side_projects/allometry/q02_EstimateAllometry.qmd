@@ -99,28 +99,23 @@ tblAllomParsValsInfo_FEs = createParsValsInfo_FixedEffects(tblExpAllomPars) |>
                            dplyr::mutate(pvid=dplyr::row_number(),.before=1);
 cap = "Table defining allometry parameter initial values, bounds, estimation phase, and prior probability characteristics."
 str = paste0(
-"  pid   pidx  x     init      label
-     1     1   MALE -8.217089  males_a
-     2     1   MALE  3.022134  males_b 
-"
-);
-tblAllomParInits1 = readr::read_csv(str |> whitespace_groups_to_commas(),
-                                progress=FALSE,show_col_types=FALSE,
-                                col_types="iicdc");
-str = paste0(
-" pid  pidx  x      m         init        label
-   3     1  FEMALE  IMMATURE -7.484009    females_a(immature)
-   4     1  FEMALE  IMMATURE  2.816928    females_b(immature)
-   3     2  FEMALE  MATURE   -7.726466    females_a(mature)
-   4     2  FEMALE  MATURE    2.898686    females_b(mature)
+" blah blah blah
+  2 sections
+  section 1 
+  pid   pidx  x     init        lb      ub   phs    prior      p1      p2   label
+     1     1   MALE -8.217089  -Inf     Inf   1     normal    -8.2    1     males_a
+     2     1   MALE  3.022134   0       Inf   1     none       0      1     males_b
+  section 2
+  pid  pidx  x      m         init        lb      ub   phs    prior     p1       p2     label
+   3     1  FEMALE  IMMATURE -7.484009   -Inf     Inf   1     normal    -7.7      1     females_a(immature)
+   4     1  FEMALE  IMMATURE  2.816928    0.00001 10    1     none       0        1     females_b(immature)
+   3     2  FEMALE  MATURE   -7.726466   -Inf     Inf   1     normal    -7.7      1     females_a(mature)
+   4     2  FEMALE  MATURE    2.898686    0.00001 10    1     none       0        1     females_b(mature)
+  <end>
 ");
-tblAllomParInits2 = readr::read_csv(str |> whitespace_groups_to_commas(),
-                                    progress=FALSE,show_col_types=FALSE,
-                                    col_types="iiccdc");
-tblAllomParInits = dplyr::bind_rows(tblAllomParInits1,tblAllomParInits2) |> 
-                   dplyr::relocate(init,.after=dplyr::last_col()) |> 
-                   dplyr::arrange(pid,pidx);
-tblAllomParsValsInfo_FEs$init = tblAllomParInits$init;
+tblAllomParInits = parseParamsSectionsFE(str);
+repl = c("init","ub","lb","phs","prior","p1","p2");
+tblAllomParsValsInfo_FEs[,repl] = tblAllomParInits[,repl];
 kableExtra::kbl(tblAllomParsValsInfo_FEs,booktabs=TRUE,longtable=TRUE,caption=cap);
 ```
 
@@ -154,24 +149,9 @@ for (fid_ in 1:nrow(tblAllomFcns)){
   #--testing: fid_ = 1;
   rw = tblAllomFcns[fid_,];
   fid = rw$fid;
-  pids = parseBlocks(rw$pids);
+  pids = parseBlock(rw$pids);
   npid = length(pids);
 
-  # tblPars = tblAPIs |> dplyr::filter(pid %in% pids) |> dplyr::select(!pvid) |>
-  #             dplyr::mutate(pid=factor(paste0("param",pid),levels=paste0("param",pids))) |>
-  #             dplyr::arrange(pid) |>
-  #             tidyr::pivot_wider(names_from="pid",values_from="init",names_sort=FALSE) |>
-  #             remove_aLL_NA_columns(); 
-  # if (nrow(tblPars |> tidyr::drop_na())==0){
-  #   #--parameters don't share same model frame variables
-  #   tblPars = combine_disjoint_parameter_values(tblPars,npid);
-  # }
-  # tblPars = tblPars |> tidyr::drop_na();
-  # nc = ncol(tblPars);
-  # tblPars = tblPars |> dplyr::rowwise() |> 
-  #             dplyr::mutate(par_vals=list(vals=dplyr::c_across(tidyr::all_of((nc-npid+1):nc)))) |>
-  #             dplyr::select(!tidyselect::starts_with("param"));
-            
   tmp = tblAPIs |> dplyr::filter(pid %in% pids) |> 
               dplyr::mutate(pid=factor(paste0("param",pid),levels=paste0("param",pids))) |>
               dplyr::arrange(pid,pvid); 
@@ -207,7 +187,7 @@ for (fid_ in 1:nrow(tblAllomFcns)){
   rm(fid_,rw,fid,pids,npid,tblPars,tblPVIDs,nc,tblAllomFcnVals);
 } #--loop over fid
 tblAllomFcnsVals = dplyr::bind_rows(lstAllomFcnsVals) |> 
-                     dplyr::mutate(dplyr::across(dplyr::all_of(dims),subUndetermined)); #--TODO: need to find c("x","m") programmatically 
+                     dplyr::mutate(dplyr::across(dplyr::all_of(dims),subUndetermined)); 
 ```
 
 ```{r}
@@ -215,7 +195,8 @@ input = list();
 input$dims = dims;
 input$prdZ = seq(27.5,182.5,5);
 input$tblData = tblData;
-input$tblAllomFcnsVals = tblAllomFcnsVals;  #--only FEs now
+input$tblAllomFcnsVals         = tblAllomFcnsVals;        #--only FEs now: maps functions to dims and pvids
+input$tblAllomParsValsInfo_FEs = tblAllomParsValsInfo_FEs;#--maps pvids to lb, ub, phs, prior, p1, p2, and parameter label
 
 params = list(allomParsFE=tblAllomParsValsInfo_FEs$init);
 ```
@@ -229,14 +210,29 @@ objFun<-function(input,params,force=FALSE){
     "diag<-" <- RTMB::ADoverload("diag<-");
   }
 
-  #--extract functions
+  #--extract functions to calculate allometric relationships
   cols = dropStringVals(names(input$tblAllomFcnsVals),c("pids","label","par_vals","pvids"));
   tblAllomFcns = input$tblAllomFcnsVals |> dplyr::select(dplyr::all_of(c(cols,"pvids"))) |> 
                    dplyr::rowwise() |>
-                   dplyr::mutate(fcn=list(get_allometry_function(`function`)));
+                   dplyr::mutate(fcn=list(get_allometry_function(`function`))) |> 
+                   dplyr::ungroup();
+
+  #--extract priors for fixed effects parameters
+  tblAllomPriors = input$tblAllomParsValsInfo_FEs |> 
+                     dplyr::rowwise() |>
+                     dplyr::mutate(fcn=list(get_prior_function(`prior`))) |> 
+                     dplyr::ungroup();
 
   #--initialize the objective function
   objfun <- RTMB::AD(numeric(1),force=force);
+
+  #--calculate and add ln-scale priors to objfun
+  priors=list();
+  tblAllomPriors = tblAllomPriors |> dplyr::rowwise() |> 
+                     dplyr::mutate(prior_val=fcn(params$allomParsFE[pvid],p1,p2)) |> 
+                     dplyr::ungroup();
+  priors$allometry = tblAllomPriors$prior_val;  #--save for report
+  objfun = objfun-sum(tblAllomPriors$prior_val);
 
   #--predict weight-at-size
   jns = getCommonStrings(names(input$tblData),names(input$tblAllomFcnsVals));
@@ -295,6 +291,7 @@ objFun<-function(input,params,force=FALSE){
     wtsQMD::printGGplot(ggplot(tblPrd1,aes(x=z,y=pred,colour=m)) + geom_line() + facet_grid(x~.));
   }
   
+  REPORT(priors);
   REPORT(tblPrd1);
 
   ADREPORT(lnsdFE);
@@ -302,6 +299,7 @@ objFun<-function(input,params,force=FALSE){
   
   if (!RTMB:::ad_context()) {
     lst = list(objfun=objfun,
+               priors=tblAllomPriors$prior_val,
                tblPrd=tblPrd,
                tblPrd1=tblPrd1,
                lnsdFE=lnsdFE);
@@ -316,6 +314,7 @@ cmb<-function(input,params){function(params){objFun(input,params,force=FALSE)}};
 ```{r}
 res = cmb(input,params)(params);
 res$objfun;
+res$priors;
 res$lnsdFE;
 res$tblPrd1;
 #ggplot(res$tblPrd1,aes(x=z,y=pred,colour=m)) + geom_line() + facet_grid(x~.);
@@ -355,4 +354,8 @@ res$tblPrd1;
     geom_ribbon(aes(ymin=ymin,ymax=ymax),alpha=0.3,colour=NA) + 
     geom_line() + labs(x="size",y="predicted weight") + 
     facet_grid(x~.) + wtsPlots::getStdTheme();
+```
+
+```{r}
+  lstRep = obj$report();
 ```

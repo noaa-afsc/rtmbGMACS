@@ -204,7 +204,7 @@ expandParamsMFs<-function(tblPars,lstMFs){
   for (r in 1:nrow(tblPars)){
     #--testing: r = 1;
     rw = tblPars[r,];
-    strMFs = parseBlocks(rw$MF);
+    strMFs = parseBlock(rw$MF);
     tblMF = NULL;
     for (strMF in strMFs){
       tblMF = tidyr::expand_grid(tblMF,evalTxt(strMF,lstMFs));

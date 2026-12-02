@@ -46,19 +46,150 @@ dropStringVals<-function(str,vals){
 #' subUndetermined(c("M", NA, "F"))
 subUndetermined<-function(x){i = is.na(x); x[i]="UNDETERMINED"; return(x);}
 
-#' Parse semicolon-delimited text blocks
+#' Parse a string to extract text sections
+#'
+#' Extracts section blocks from a larger text string. Parsing begins at a line
+#' of the form `n sections`, where `n` declares the expected number of sections.
+#' Each section begins with a line starting with singular `section` and ends at
+#' the next section marker or at `<end>`.
+#'
+#' @param txt A single non-missing character string containing the sectioned
+#'   text.
+#'
+#' @return A named list of character strings, one for each parsed section. List
+#'   names are the corresponding section-marker lines with surrounding
+#'   whitespace removed.
+#'
+#' @details The function reports an error if it cannot find the sections header
+#'   or `<end>` marker, or if the number of parsed sections differs from the
+#'   declared number.
+#' @export
+#'
+#' @examples
+#' txt <- paste(
+#'   "introductory text",
+#'   "2 sections",
+#'   "section 1",
+#'   "pid   pidx  x     init     prior     p1      p2   label",
+#'   " 1     1   MALE  0.00027  lognormal 0.00027 0.1   males_a",
+#'   " 2     1   MALE  3.022134  none     0       1     males_b",
+#'   "section 2",
+#'   "id  pidx  x      m         init        prior     p1      p2   label",
+#'   "3     1  FEMALE  IMMATURE  0.000562    lognormal 0.000562 1     females_a(immature)",
+#'   "4     1  FEMALE  IMMATURE  2.816928    none      0        1     females_b(immature)",
+#'   "3     2  FEMALE  MATURE    0.000441    lognormal 0.000441 1     females_a(mature)",
+#'   "4     2  FEMALE  MATURE    2.898686    none      0        1     females_b(mature)",
+#'   "<end>",
+#'   sep = "\n"
+#' )
+#' parseTextSections(txt)
+parseTextSections<-function(txt){
+  if (!is.character(txt)||length(txt)!=1L||is.na(txt)){
+    stop("'txt' must be a single non-missing character string.");
+  }
+  lines = stringr::str_split_1(txt,"\\r?\\n");
+  header_idxs = which(stringr::str_detect(lines,"^\\s*\\d+\\s+sections\\b"));
+  if (length(header_idxs)==0L){
+    stop("No '<number> sections' header was found.");
+  }
+  header_idx = header_idxs[1];
+  n_sections = as.integer(stringr::str_match(lines[header_idx],"^\\s*(\\d+)\\s+sections\\b")[,2]);
+  end_idxs = which(seq_along(lines)>header_idx&stringr::str_detect(lines,"^\\s*<end>\\s*$"));
+  if (length(end_idxs)==0L){
+    stop("No '<end>' marker was found after the sections header.");
+  }
+  end_idx = end_idxs[1];
+  section_idxs = which(seq_along(lines)>header_idx&seq_along(lines)<end_idx&
+                         stringr::str_detect(lines,"^\\s*section(?:\\s+.*)?$"));
+  if (length(section_idxs)!=n_sections){
+    stop(paste0("Expected ",n_sections," sections but parsed ",length(section_idxs),"."));
+  }
+  sections = vector("list",n_sections);
+  section_ends = c(section_idxs[-1]-1L,end_idx-1L);
+  for (i in seq_len(n_sections)){
+    section_lines = lines[(section_idxs[i]+1L):section_ends[i]];
+    sections[[i]] = paste(section_lines,collapse="\n");
+  }
+  names(sections) = stringr::str_trim(lines[section_idxs]);
+  return(sections);
+}
+
+#' Parse fixed-effect parameter sections
+#'
+#' Extracts section blocks from a larger text string. Parsing begins at a line
+#' of the form `n sections`, where `n` declares the expected number of sections.
+#' Each section begins with a line starting with singular `section` and ends at
+#' the next section marker or at `<end>`.
+#'
+#' @param txt A single non-missing character string containing the sectioned
+#'   text.
+#'
+#' @return A named list of character strings, one for each parsed section. List
+#'   names are the corresponding section-marker lines with surrounding
+#'   whitespace removed.
+#'
+#' @details The function reports an error if it cannot find the sections header
+#'   or `<end>` marker, or if the number of parsed sections differs from the
+#'   declared number.
+#' @export
+#'
+#' @examples
+#' txt <- paste(
+#'   "introductory text",
+#'   "2 sections",
+#'   "section 1",
+#'   "pid   pidx  x     init      LB      UB   phs    prior     p1      p2   label",
+#'   " 1     1   MALE  0.00027  0.00001 1     1     lognormal 0.00027 0.1   males_a",
+#'   " 2     1   MALE  3.022134 0.00001 10    1     none      0       1     males_b",
+#'   "section 2",
+#'   "pid  pidx  x      m         init        LB      UB   phs    prior     p1      p2     label",
+#'   " 3     1  FEMALE  IMMATURE  0.000562    0.00001 1     1     lognormal 0.000562 1     females_a(immature)",
+#'   " 4     1  FEMALE  IMMATURE  2.816928    0.00001 10    1     none      0        1     females_b(immature)",
+#'   " 3     2  FEMALE  MATURE    0.000441    0.00001 1     1     lognormal 0.000441 1     females_a(mature)",
+#'   " 4     2  FEMALE  MATURE    2.898686    0.00001 10    1     none      0        1     females_b(mature)",
+#'   "<end>",
+#'   "following text",
+#'   sep = "\n"
+#' )
+#' parseParamsSectionsFE(txt)
+parseParamsSectionsFE<-function(txt){
+  v = getParamInitsHeader_FEs();
+  sections = parseTextSections(str);
+  lst = list();
+  for (s in 1:length(sections)){
+    #--testing: s = 1;
+    section = sections[[s]];
+    hdr = (section |> whitespace_groups_to_commas() |> stringr::str_split_1("\n"))[1] |> 
+            stringr::str_split_1(",");
+    dims = hdr |> dropStringVals(names(v));
+    dtps = rep("c",length(dims));
+    names(dtps) = dims;
+    dtps = c(dtps,v)[hdr] |> paste0(collapse="");
+    tbl = readr::read_csv(section[[1]] |> whitespace_groups_to_commas(),
+                                    progress=FALSE,show_col_types=FALSE,
+                                    col_types=dtps) |> 
+            dplyr::mutate(prior=paste0("prior_",prior));
+    lst[[s]] = tbl;
+  }
+  tbl = dplyr::bind_rows(lst) |> 
+          dplyr::relocate(init,lb,ub,prior,p1,p2,label,.after=dplyr::last_col()) |> 
+          dplyr::arrange(pid,pidx);
+  return(tbl);
+}
+
+#' Parse semicolon-delimited text within a square-bracketed "block"
 #'
 #' Removes periods and square brackets from a string, then splits the remaining
 #' text at semicolons.
 #'
-#' @param str A single character string containing semicolon-delimited blocks.
+#' @param str A single character string containing a semicolon-delimited block.
 #'
-#' @return A character vector containing the parsed blocks.
+#' @return A character vector containing elements from the parsed block.
 #' @export
 #'
 #' @examples
-#' parseBlocks("[first;..second;third]")
-parseBlocks<-function(str){
+#' parseBlock("[first;..second;third]")
+parseBlock<-function(str){
   txt = stringr::str_remove_all(str,"[.\\[\\]]");
   v   = stringr::str_split_1(txt,";");
   return(v);

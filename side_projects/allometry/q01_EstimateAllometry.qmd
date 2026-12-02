@@ -95,28 +95,31 @@ for (r in 1:nrow(tblExpAllomPars)){
 ```{r}
 tblAllomParsValsInfo_FEs = createParsValsInfo_FixedEffects(tblExpAllomPars) |> 
                            dplyr::mutate(pvid=dplyr::row_number(),.before=1);
-cap = "Table defining allometry parameter initial values, bounds, estimation phase, and prior probability characteristics."
+cap = "Table defining allometry fixed effects parameter initial values, bounds, estimation phase, and prior probability characteristics."
 str = paste0(
-"  pid   pidx  x     init     prior     p1      p2   label
-     1     1   MALE  0.00027  lognormal 0.00027 0.1   males_a
-     2     1   MALE  3.022134  males_b 
-"
-);
-tblAllomParInits1 = readr::read_csv(str |> whitespace_groups_to_commas(),
-                                progress=FALSE,show_col_types=FALSE,
-                                col_types="iicdc");
-str = paste0(
-" pid  pidx  x      m         init        label
-   3     1  FEMALE  IMMATURE  0.000562    females_a(immature)
-   4     1  FEMALE  IMMATURE  2.816928    females_b(immature)
-   3     2  FEMALE  MATURE    0.000441    females_a(mature)
-   4     2  FEMALE  MATURE    2.898686    females_b(mature)
+" blah blah blah
+  2 sections
+  section 1 
+  pid   pidx  x     init      lb      ub   phs    prior     p1      p2   label
+     1     1   MALE  0.00027  0.00001 1     1     lognormal 0.00027 0.1   males_a
+     2     1   MALE  3.022134 0.00001 10    1     none      0       1     males_b
+  section 2
+  pid  pidx  x      m         init        lb      ub   phs    prior     p1      p2     label
+   3     1  FEMALE  IMMATURE  0.000562    0.00001 1     1     lognormal 0.000562 1     females_a(immature)
+   4     1  FEMALE  IMMATURE  2.816928    0.00001 10    1     none      0        1     females_b(immature)
+   3     2  FEMALE  MATURE    0.000441    0.00001 1     1     lognormal 0.000441 1     females_a(mature)
+   4     2  FEMALE  MATURE    2.898686    0.00001 10    1     none      0        1     females_b(mature)
+  <end>
+    blah blah more blah
 ");
+tblAllomParInits = parseParamsSectionsFE(str);
+
 tblAllomParInits2 = readr::read_csv(str |> whitespace_groups_to_commas(),
                                     progress=FALSE,show_col_types=FALSE,
-                                    col_types="iiccdc");
+                                    col_types="iiccdcddc");
 tblAllomParInits = dplyr::bind_rows(tblAllomParInits1,tblAllomParInits2) |> 
                    dplyr::relocate(init,.after=dplyr::last_col()) |> 
+                   dplyr::mutate(prior=paste0("prior_",prior)) |> 
                    dplyr::arrange(pid,pidx);
 tblAllomParsValsInfo_FEs$init = tblAllomParInits$init;
 kableExtra::kbl(tblAllomParsValsInfo_FEs,booktabs=TRUE,longtable=TRUE,caption=cap);
@@ -152,7 +155,7 @@ for (fid_ in 1:nrow(tblAllomFcns)){
   #--testing: fid_ = 1;
   rw = tblAllomFcns[fid_,];
   fid = rw$fid;
-  pids = parseBlocks(rw$pids);
+pids = parseBlock(rw$pids);
   npid = length(pids);
 
   # tblPars = tblAPIs |> dplyr::filter(pid %in% pids) |> dplyr::select(!pvid) |>
