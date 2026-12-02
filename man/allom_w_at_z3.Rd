@@ -9,8 +9,8 @@ allom_w_at_z3(z, params, constants = NULL)
 \arguments{
 \item{z}{data: Numeric vector of sizes.}
 
-\item{params}{param: Numeric vector containing the exponential scale coefficient and
-exponential rate, in that order.}
+\item{params}{param: Numeric vector containing the ln-scale scale coefficient and
+the power coefficient, in that order.}
 
 \item{constants}{Not used.}
 }

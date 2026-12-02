@@ -10,7 +10,7 @@ allom_w_at_z1(z, params, constants = NULL)
 \item{z}{data: Numeric vector of sizes.}
 
 \item{params}{param: Numeric vector containing the scale coefficient and
-power parameter, in that order.}
+power coefficient, in that order.}
 
 \item{constants}{Not used.}
 }

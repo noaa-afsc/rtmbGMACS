@@ -13,10 +13,10 @@ allometric function.}
 \item{z}{data: Numeric vector of sizes at which to evaluate the function.}
 
 \item{parameter_values}{param: Numeric vector of parameter values supplied
-as the second argument to the selectivity function.}
+as the second argument to the allometric function.}
 
 \item{constants}{data: Optional vector of constants supplied as the third
-argument to the selectivity function. The default is `NULL`.}
+argument to the allometric function. The default is `NULL`.}
 }
 \value{
 The values calculated by the named allometric function.
@@ -36,5 +36,5 @@ v = calc_allometric_function(
 ggplot(data.frame(size=z,weight=v),aes(x=size,y=weight)) + geom_line() + geom_point() + geom_hline(yintercept=0,linetype=3);
 
 }
+\keyword{allometry}
 \keyword{rtmbFunction}
-\keyword{selectivity}

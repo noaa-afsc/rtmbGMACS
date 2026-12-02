@@ -1,3 +1,51 @@
+
+#' Find unique common strings
+#'
+#' Returns unique elements of `x` that also occur in `y`, preserving their order of first appearance.
+#'
+#' @param x A character vector whose matching elements are returned.
+#' @param y A character vector containing values to match.
+#'
+#' @return A character vector containing unique elements of `x` found in `y`.
+#' @export
+#'
+#' @examples
+#' getCommonStrings(c("a", "b", "b", "c"), c("b", "c"))
+getCommonStrings<-function(x,y){
+  return(unique(x[x %in% y]));
+}
+
+#' Remove specified values from a character vector
+#'
+#' Returns the elements of a character vector that do not match any of the
+#' specified values.
+#'
+#' @param str A character vector.
+#' @param vals A vector of values to remove from `str`.
+#'
+#' @return A character vector containing the retained elements of `str`.
+#' @export
+#'
+#' @examples
+#' dropStringVals(c("a", "b", "c", "b"), c("b", "c"))
+dropStringVals<-function(str,vals){
+  str[!(str %in% vals)];
+}
+
+#' Replace missing values with an undetermined label
+#'
+#' Replaces each missing value in a vector with `"UNDETERMINED"`.
+#'
+#' @param x A vector containing values to retain and, optionally, missing values.
+#'
+#' @return `x` with missing values replaced by `"UNDETERMINED"`. The result is
+#'   coerced to character when necessary.
+#' @export
+#'
+#' @examples
+#' subUndetermined(c("M", NA, "F"))
+subUndetermined<-function(x){i = is.na(x); x[i]="UNDETERMINED"; return(x);}
+
 #' Parse semicolon-delimited text blocks
 #'
 #' Removes periods and square brackets from a string, then splits the remaining

@@ -6,7 +6,7 @@
 #'
 #' @param z data: Numeric vector of sizes.
 #' @param params param: Numeric vector containing the scale coefficient and
-#'   power parameter, in that order.
+#'   power coefficient, in that order.
 #' @param constants Not used.
 #'
 #' @return A numeric vector of weights with the same length as `z`.
@@ -27,7 +27,7 @@ allom_w_at_z1<-function(z,params,constants=NULL){
 #'
 #' @param z data: Numeric vector of sizes.
 #' @param params param: Numeric vector containing the scale coefficient and
-#'   exponential rate, in that order.
+#'   power coefficient, in that order.
 #' @param constants Not used.
 #'
 #' @return A numeric vector of weights with the same length as `z`.
@@ -47,8 +47,8 @@ allom_w_at_z2<-function(z,params,constants=NULL){
 #' Calculates weight at each size using w = exp(a+b*log(z)).
 #'
 #' @param z data: Numeric vector of sizes.
-#' @param params param: Numeric vector containing the exponential scale coefficient and
-#'   exponential rate, in that order.
+#' @param params param: Numeric vector containing the ln-scale scale coefficient and
+#'   the power coefficient, in that order.
 #' @param constants Not used.
 #'
 #' @return A numeric vector of weights with the same length as `z`.
@@ -59,6 +59,9 @@ allom_w_at_z2<-function(z,params,constants=NULL){
 #' # w = exp(a+b*log(z));
 #' allom_w_at_z3(z = c(50, 75, 100), params = c(a=log(0.01), b=3))
 allom_w_at_z3<-function(z,params,constants=NULL){
+  "[<-"    <- RTMB::ADoverload("[<-");
+  "c"      <- RTMB::ADoverload("c");
+  "diag<-" <- RTMB::ADoverload("diag<-");
   w = exp(params[1]+params[2]*log(z));
   return(w);
 }
