@@ -6,7 +6,7 @@
 \usage{
 getTermsREs(
   term,
-  specials = .valid_covstruct,
+  specials = getValidCovStructs(),
   pass = 0,
   termno = 0,
   debug = FALSE
@@ -19,7 +19,7 @@ getTermsREs(
 
 \item{termno}{- counter for debugging}
 
-\item{debug}{- flag to print debugginh info}
+\item{debug}{- flag to print debugging info}
 }
 \value{
 a formula, list, or NULL

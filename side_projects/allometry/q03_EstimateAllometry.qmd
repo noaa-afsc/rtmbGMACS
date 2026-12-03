@@ -1,0 +1,372 @@
+---
+title: "Estimate allometric parameters for Tanner crab"
+author: "William T. Stockhausen"
+format: html
+---
+```{r}
+require(ggplot2);
+require(rtmbGMACS);
+dirPrj = "../..";
+if (rstudioapi::isAvailable())
+  dirPrj = file.path(rstudioapi::getActiveProject(),"size_projects/allometry");
+cat(paste0("Using base folder '",dirPrj,"'\n"));
+```
+
+## Estimate allometric parameters for Tanner crab
+
+### Data 
+
+```{r}
+dn = file.path("~/Work/StockAssessments-Crab/Assessments/TannerCrab/2026-09_TannerCrab/TannerCrab_202609/02-data_processed/data_Surveys_NMFS"); 
+fn = file.path(dn,"rda_SrvData.NMFS.HD.RData");
+lstData = wtsUtilities::getObj(fn);
+tblData = lstData$dfrHD |> dplyr::select(HAULJOIN,YEAR) |> 
+            dplyr::inner_join(lstData$dfrID,by="HAULJOIN") |> dplyr::filter(!is.na(WEIGHT)) |> 
+            dplyr::select(y=YEAR,x=SEX,m=MATURITY,c=SHELL_CONDITION,z=SIZE,wgt=WEIGHT,calcd=CALCULATED_WEIGHT) |> 
+            dplyr::filter(x %in% c("MALE","FEMALE"),y>2010,wgt>0);
+```
+
+```{r}
+  obs = tblData |> dplyr::rename(val=wgt)   |> dplyr::select(!calcd) |> 
+          dplyr::arrange(z) |> dplyr::mutate(type="observed");
+  prd = tblData |> dplyr::rename(val=calcd) |> dplyr::select(!wgt)   |> 
+          dplyr::arrange(z) |> dplyr::mutate(type="predicted");
+  #tmp = dplyr::bind_rows(obs,prd);
+  p = ggplot(obs,aes(x=z,y=val,colour=m,shape=c)) + 
+        geom_point(alpha=0.1) + 
+        geom_line(data=prd,mapping=aes(x=z,y=val,colour=m),linetype=1,linewidth=1,inherit.aes=FALSE) + 
+        facet_grid(x~.,scales="free_y")
+  wtsQMD::printGGplot(p)
+```
+
+```{r}
+ p + scale_y_log10() + scale_x_log10();
+```
+
+## Model setup
+
+### Dimensions
+
+```{r}
+dims = c("y","x","m");
+dim_y = text_to_factor((tblData |> dplyr::distinct(y))$y); #--apparently works with numbers, too
+dim_x = text_to_factor(c("MALE","FEMALE"));
+dim_m = text_to_factor(c("IMMATURE","MATURE","UNDETERMINED"));
+dims_YMU = tidyr::expand_grid(tidyr::expand_grid(y=dim_y),
+                             tidyr::expand_grid(x=dim_x) |> dplyr::filter(x=="MALE"),
+                             tidyr::expand_grid(m=dim_m) |> dplyr::filter(m=="UNDETERMINED"));
+dims_F  = tidyr::expand_grid(tidyr::expand_grid(x=dim_x) |> dplyr::filter(x=="FEMALE"),
+                             tidyr::expand_grid(m=dim_m) |> dplyr::filter(m!="UNDETERMINED"));
+dimsPD = dplyr::bind_rows(dims_YMU,dims_F);
+```
+
+```{r}
+lstMFs = list(); #--list of "model frames"
+lstMFs$tblPDs_YM = dimsPD |> dplyr::filter(x=="MALE")   |> dplyr::select(y,x) |> dplyr::distinct();
+lstMFs$tblPDs_FM = dimsPD |> dplyr::filter(x=="FEMALE") |> dplyr::select(x,m) |> dplyr::distinct();
+###--create table linking model frames with fixed effects, environmental covariates, and random effects for allometric parameters
+str = paste0("
+ pid   param    MF            model       contrasts    label
+  1    a       [tblPDs_YM]    ~0+x+y          NA         males_a
+  2    b       [tblPDs_YM]    ~0+x            NA         males_b
+  3    a       [tblPDs_FM]    ~0+x:m          NA         females_a
+  4    b       [tblPDs_FM]    ~0+x:m          NA         females_b
+")
+tblAllomPars = readr::read_csv(str |> whitespace_groups_to_commas(),progress=FALSE,show_col_types=FALSE);
+cap = "tblAllomPars, a tibble describing sex/maturity-specific parameters."
+kableExtra::kbl(tblAllomPars,booktabs=TRUE,longtable=TRUE,caption=cap);
+rm(cap,str);
+```
+
+```{r}
+###--expand the parameters by the model frames
+tblMFs = expandParamsMFs(tblAllomPars,lstMFs);
+tblExpAllomPars = expandParamsForMFs(tblAllomPars,tblMFs);
+#--NOTE: can't just kableExtra::kbl(tblExpAllomPars) to see correct structure
+tblExpAllomPars;
+#rm(cap,r,lstExpMFs,tblExpMFs,tblAllomPars);
+```
+
+```{r}
+tblAllomParsValsInfo_FEs = createParsValsInfo_FixedEffects(tblExpAllomPars) |> 
+                           dplyr::mutate(pvid=dplyr::row_number(),.before=1);
+cap = "Table defining allometry parameter initial values, bounds, estimation phase, and prior probability characteristics."
+str = paste0(
+" blah blah blah
+  2 sections
+  section 1 
+  pid   pidx  x     init        lb      ub   phs    prior      p1      p2   label
+     1     1   MALE -8.217089  -Inf     Inf   1     normal    -8.2    1     males_a
+     2     1   MALE  3.022134   0       Inf   1     none       0      1     males_b
+  section 2
+  pid  pidx  x      m         init        lb      ub   phs    prior     p1       p2     label
+   3     1  FEMALE  IMMATURE -7.484009   -Inf     Inf   1     normal    -7.7      1     females_a(immature)
+   4     1  FEMALE  IMMATURE  2.816928    0.00001 10    1     none       0        1     females_b(immature)
+   3     2  FEMALE  MATURE   -7.726466   -Inf     Inf   1     normal    -7.7      1     females_a(mature)
+   4     2  FEMALE  MATURE    2.898686    0.00001 10    1     none       0        1     females_b(mature)
+  <end>
+");
+tblAllomParInits = parseParamsSectionsFE(str);
+repl = c("init","ub","lb","phs","prior","p1","p2");
+tblAllomParsValsInfo_FEs[,repl] = tblAllomParInits[,repl];
+kableExtra::kbl(tblAllomParsValsInfo_FEs,booktabs=TRUE,longtable=TRUE,caption=cap);
+```
+
+```{r}
+tblAllomParsValsInfo_REs = createParsValsInfo_RandomEffects(tblExpAllomPars) |> 
+                           dplyr::mutate(pvid=dplyr::row_number(),.before=1);
+cap = "Table defining random effectsallometry parameter initial values, bounds, estimation phase, and prior probability characteristics."
+str = paste0(
+" blah blah blah
+  1 sections
+  section 1 
+  pid   pidx  x     init        lb      ub   phs    prior      p1      p2   label
+     1     1   MALE   0        -Inf     Inf   1     normal    -8.2    1     males_a
+  <end>
+");
+tblAllomParInits = parseParamsSectionsFE(str);
+repl = c("init","ub","lb","phs","prior","p1","p2");
+tblAllomParsValsInfo_FEs[,repl] = tblAllomParInits[,repl];
+kableExtra::kbl(tblAllomParsValsInfo_FEs,booktabs=TRUE,longtable=TRUE,caption=cap);
+```
+
+### Functions
+
+```{r}
+### Allometric functions are implicitly functions of crab size, *z*, 
+### and explicitly functions of parameters through `pids`.
+
+##--allometric function definitions
+str = paste0("
+fid  function        pids        label
+1   allom_w_at_z3    [1;2]       male_allometry
+2   allom_w_at_z3    [3;4]       female_allometry
+")
+tblAllomFcns = readr::read_csv(str |> whitespace_groups_to_commas(),progress=FALSE,show_col_types=FALSE)
+cap = paste0("tblAllomFcns, a `tibble` describing the types of allometric functions used in the model. ");
+kableExtra::kbl(tblAllomFcns,booktabs=TRUE,longtable=TRUE,caption=cap);
+```
+
+### Initial evaluation 
+
+```{r}
+#### Extract parameter values for each function evaluation
+# drop_cols = c("pidx","label")[c("pidx","label") %in% names(tblAllomParInits)];
+# tblAPIs = tblAllomParInits |> dplyr::select(!tidyr::all_of(drop_cols));
+drop_cols = c("pidx","param","lb","ub","phs","prior","p1","p2","label");
+tblAPIs = tblAllomParsValsInfo_FEs |> dplyr::select(!tidyr::all_of(drop_cols));
+lstAllomFcnsVals = list();
+for (fid_ in 1:nrow(tblAllomFcns)){
+  #--testing: fid_ = 1;
+  rw = tblAllomFcns[fid_,];
+  fid = rw$fid;
+  pids = parseBlock(rw$pids);
+  npid = length(pids);
+
+  tmp = tblAPIs |> dplyr::filter(pid %in% pids) |> 
+              dplyr::mutate(pid=factor(paste0("param",pid),levels=paste0("param",pids))) |>
+              dplyr::arrange(pid,pvid); 
+
+  tblPars = tmp |> dplyr::select(!pvid) |> 
+                   tidyr::pivot_wider(names_from="pid",values_from="init",names_sort=FALSE) |> 
+                   remove_aLL_NA_columns(); 
+  if (nrow(tblPars |> tidyr::drop_na())==0){
+    #--parameters don't share same model frame variables
+    tblPars = combine_disjoint_parameter_values(tblPars,npid);
+  }
+  tblPars = tblPars |> tidyr::drop_na();
+  nc = ncol(tblPars);
+  tblPars = tblPars |> dplyr::rowwise() |> 
+              dplyr::mutate(par_vals=list(vals=dplyr::c_across(tidyr::all_of((nc-npid+1):nc)))) |>
+              dplyr::select(!tidyselect::starts_with("param"));
+            
+  tblPVIDs = tmp |> dplyr::select(!init) |> 
+                   tidyr::pivot_wider(names_from="pid",values_from="pvid",names_sort=FALSE) |> 
+                   remove_aLL_NA_columns(); 
+  if (nrow(tblPVIDs |> tidyr::drop_na())==0){
+    #--parameters don't share same model frame variables
+    tblPVIDs = combine_disjoint_parameter_values(tblPVIDs,npid);
+  }
+  tblPVIDs = tblPVIDs |> tidyr::drop_na();
+  nc = ncol(tblPVIDs);
+  tblPVIDs = tblPVIDs |> dplyr::rowwise() |> 
+              dplyr::mutate(pvids=list(vals=dplyr::c_across(tidyr::all_of((nc-npid+1):nc)))) |>
+              dplyr::select(!tidyselect::starts_with("param"));
+            
+  tblAllomFcnVals = dplyr::bind_cols(rw,tblPars,tblPVIDs |> dplyr::select(pvids));
+  lstAllomFcnsVals[[paste0(fid)]] = tblAllomFcnVals;
+  rm(fid_,rw,fid,pids,npid,tblPars,tblPVIDs,nc,tblAllomFcnVals);
+} #--loop over fid
+tblAllomFcnsVals = dplyr::bind_rows(lstAllomFcnsVals) |> 
+                     dplyr::mutate(dplyr::across(dplyr::all_of(dims),subUndetermined)); 
+```
+
+```{r}
+input = list();
+input$dims = dims;
+input$prdZ = seq(27.5,182.5,5);
+input$tblData = tblData;
+input$tblAllomFcnsVals         = tblAllomFcnsVals;        #--only FEs now: maps functions to dims and pvids
+input$tblAllomParsValsInfo_FEs = tblAllomParsValsInfo_FEs;#--maps pvids to lb, ub, phs, prior, p1, p2, and parameter label
+
+params = list(allomParsFE=tblAllomParsValsInfo_FEs$init);
+```
+
+```{r}
+objFun<-function(input,params,force=FALSE){
+  #--overload functions
+  if (force||RTMB:::ad_context()){
+    "[<-"    <- RTMB::ADoverload("[<-");
+    "c"      <- RTMB::ADoverload("c");
+    "diag<-" <- RTMB::ADoverload("diag<-");
+  }
+
+  #--extract functions to calculate allometric relationships
+  cols = dropStringVals(names(input$tblAllomFcnsVals),c("pids","label","par_vals","pvids"));
+  tblAllomFcns = input$tblAllomFcnsVals |> dplyr::select(dplyr::all_of(c(cols,"pvids"))) |> 
+                   dplyr::rowwise() |>
+                   dplyr::mutate(fcn=list(get_allometry_function(`function`))) |> 
+                   dplyr::ungroup();
+
+  #--extract priors for fixed effects parameters
+  tblAllomPriors = input$tblAllomParsValsInfo_FEs |> 
+                     dplyr::rowwise() |>
+                     dplyr::mutate(fcn=list(get_prior_function(`prior`))) |> 
+                     dplyr::ungroup();
+
+  #--initialize the objective function
+  objfun <- RTMB::AD(numeric(1),force=force);
+
+  #--calculate and add ln-scale priors to objfun
+  priors=list();
+  tblAllomPriors = tblAllomPriors |> dplyr::rowwise() |> 
+                     dplyr::mutate(prior_val=fcn(params$allomParsFE[pvid],p1,p2)) |> 
+                     dplyr::ungroup();
+  priors$allometry = tblAllomPriors$prior_val;  #--save for report
+  objfun = objfun-sum(tblAllomPriors$prior_val);
+
+  #--predict weight-at-size
+  jns = getCommonStrings(names(input$tblData),names(input$tblAllomFcnsVals));
+  jby = dplyr::join_by(!!!rlang::syms(jns));
+
+  # ##--approach 1
+  # tstart = proc.time();
+  # nD = nrow(input$tblData);
+  # new_pred = RTMB::AD(numeric(nD),force=force);
+  # for (r in 1:nD){
+  #   #--testing: r = 1;
+  #   rw = input$tblData[r,,drop=FALSE];
+  #   tbl = rw |> dplyr::inner_join(input$tblAllomFcnsVals,by=jby) |> 
+  #           dplyr::select(fid,`function`,par_vals,z);
+  #   new_pred[r] = calc_allometry_function(tbl$`function`,tbl$z,tbl$par_vals[[1]]);
+  # }
+  # tblPrd = dplyr::bind_cols(input$tblData[,c(jns,"z","wgt","calcd")],list(new_pred=new_pred));
+  # tblPrd$residuals = RTMB:::getValues(log(tblPrd$wgt)-log(tblPrd$new_pred));
+  # tend = proc.time();
+  # etime1 = tend-tstart
+
+  ##--approach 2 (~50 times shorter system time than approach 1)
+  #tstart = proc.time();
+  nD = nrow(input$tblData);
+  tblPrd = input$tblData |> dplyr::inner_join(tblAllomFcns,by=jby) |> 
+             dplyr::rowwise() |> 
+             dplyr::mutate(new_pred=RTMB::AD(fcn(z,params$allomParsFE[pvids]),force=force),
+                           residuals=(log(wgt)-log(new_pred))) |> 
+             dplyr::ungroup();
+  #tend = proc.time();
+  #etime2 = tend-tstart;
+
+  if (!RTMB:::ad_context()) {
+    wtsQMD::printGGplot(ggplot(tblPrd,aes(x=z,y=residuals,colour=m)) + geom_point() + scale_x_log10() + facet_grid(x~.));
+  }
+
+  ##--calculate objective function
+  objfun = objfun-sum(RTMB::dnorm(log(tblPrd$wgt),log(tblPrd$new_pred),1,log=TRUE));
+
+  ##--calculate standard error
+  lnsdFE = sqrt(sum(tblPrd$residuals * tblPrd$residuals)/length(tblPrd$residuals));
+
+  ##--predict weight-at-size for range of sizes
+  tblPrd1 = tblAllomFcns |> 
+             dplyr::rowwise() |> 
+             dplyr::mutate(z=list(input$prdZ),
+                           pred=list(RTMB::AD(fcn(input$prdZ,params$allomParsFE[pvids]),force=force))) |>
+             dplyr::ungroup();
+  mPrd = matrix(nrow=length(input$prdZ),ncol=nrow(tblPrd1));
+  for (r in 1:nrow(tblPrd1)) {mPrd[,r]=RTMB::AD(tblPrd1[r,"pred"][[1]][[1]]);}
+  tblPrd1 = tblPrd1 |>
+             dplyr::mutate(z=lapply(z,as.numeric),
+                           pred=lapply(pred,RTMB::AD)) |>       #  ,RTMB:::getValues)) |>
+             tidyr::unnest_longer(c(z,pred));
+  if (!RTMB:::ad_context()) {
+    wtsQMD::printGGplot(ggplot(tblPrd1,aes(x=z,y=pred,colour=m)) + geom_line() + facet_grid(x~.));
+  }
+  
+  REPORT(priors);
+  REPORT(tblPrd1);
+
+  ADREPORT(lnsdFE);
+  ADREPORT(mPrd);
+  
+  if (!RTMB:::ad_context()) {
+    lst = list(objfun=objfun,
+               priors=tblAllomPriors$prior_val,
+               tblPrd=tblPrd,
+               tblPrd1=tblPrd1,
+               lnsdFE=lnsdFE);
+    return(lst)
+  }
+
+  return(objfun)
+}
+cmb<-function(input,params){function(params){objFun(input,params,force=FALSE)}};
+```
+
+```{r}
+res = cmb(input,params)(params);
+res$objfun;
+res$priors;
+res$lnsdFE;
+res$tblPrd1;
+#ggplot(res$tblPrd1,aes(x=z,y=pred,colour=m)) + geom_line() + facet_grid(x~.);
+```
+
+```{r}
+  require(RTMB);
+  #--create the RTMB model
+  obj <- RTMB::MakeADFun(cmb(input,params), params);
+  #--optimize it
+  opt <- nlminb(obj$par, obj$fn, obj$gr);
+  opt;
+```
+
+```{r}
+  #--get the parameters and ADREPORT'ed values and standard errors
+  sdr = RTMB::sdreport(obj);
+  sdr; 
+  rep = summary(sdr,select="report");
+  rep;
+  cat("\nThe objective function at the 'best' parameter values:\n")
+  obj$fn(obj$env$last.par.best);
+  cat("\nThe gradient at the 'best' parameter values:\n")
+  obj$gr(obj$env$last.par.best);
+  cat("\nThe hessian at the 'best' parameter values:\n")
+  obj$he(obj$env$last.par.best);
+  cat("\nDeterminant of the hessian at the 'best' parameter values:\n")
+  det(obj$he(obj$env$last.par.best));
+```
+
+```{r}
+  tblRep = tibble::as_tibble(rep) |> dplyr::mutate(type=dimnames(rep)[[1]]);
+  tblRepPrd = dplyr::bind_cols(obj$report()$tblPrd1, tblRep |> dplyr::filter(type=="mPrd")) |> 
+                dplyr::mutate(ymin=qnorm(0.1,Estimate,`Std. Error`),
+                              ymax=qnorm(0.9,Estimate,`Std. Error`))
+  ggplot(tblRepPrd,aes(x=z,y=Estimate,colour=m,fill=m)) + 
+    geom_ribbon(aes(ymin=ymin,ymax=ymax),alpha=0.3,colour=NA) + 
+    geom_line() + labs(x="size",y="predicted weight") + 
+    facet_grid(x~.) + wtsPlots::getStdTheme();
+```
+
+```{r}
+  lstRep = obj$report();
+```

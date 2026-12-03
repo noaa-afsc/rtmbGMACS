@@ -54,7 +54,7 @@ getValidFamilies<-function(){
 #'@return returns named character vector with names of valid covariance structures
 #'@export
 getValidCovStructs<-function(){
-  .valid_covstruct <- c(
+  .valid_covstructs <- c(
     diag    = "diag",     # 0,
     us      = "us",       # 1,
     cs      = "cs",       # 2,
@@ -72,7 +72,7 @@ getValidCovStructs<-function(){
     homtoep = "homtoep",  # 14
     rw = "rw"            # random walk (new)
   )
-  return(.valid_covstruct);
+  return(.valid_covstructs);
 }
 
 ##--.valid_smooths: character vector for valid smooth functions

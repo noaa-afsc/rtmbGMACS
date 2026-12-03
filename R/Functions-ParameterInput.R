@@ -257,11 +257,11 @@ expandParamsForMFs<-function(tblParams,tblMFs){
     lstFEs = list();
     if (hasFEs(mdl)){
       fFEs = getFEs(mdl);
-      mfFEs = model.frame(fFEs,rw$mf[1][[1]]);  #--model frame
+      mfFEs = dplyr::distinct(model.frame(fFEs,rw$mf[1][[1]]));  #--model frame
       if (is.na(rw$contrasts)){
-        mmFEs = gmacs.model.matrix(fFEs,rw$mf[1][[1]]); #--model matrix, but may be "expanded" for missing factors levels
+        mmFEs = gmacs.model.matrix(fFEs,mfFEs); #--model matrix, but may be "expanded" for missing factors levels
       } else {
-        mmFEs = stats::model.matrix(fFEs,rw$mf[1][[1]],contrasts.arg=parse(text=rw$contrasts));
+        mmFEs = stats::model.matrix(fFEs,mfFEs,contrasts.arg=parse(text=rw$contrasts));
       }
       #--drop columns involving missing factor levels
       idxs = which(colSums(abs(mmFEs))>0);
@@ -296,9 +296,10 @@ expandParamsForMFs<-function(tblParams,tblMFs){
     ##--random effects
     lstREs = list();
     if (hasREs(mdl)){
-      fREs = getREs(mdl);
-      mfREs = model.frame(fREs,rw$mf[1][[1]]);  #--model frame
-      mmREs = gmacs.model.matrix(fREs,rw$mf[1][[1]]); #--model matrix, but may be "expanded" for missing factors levels
+      fREs = getREs(mdl);  #--returns ~ 0 + RE_terms, with valid covariance info removed to leave "bare" terms
+      mfREs = dplyr::distinct(model.frame(reformulas::subbars(fREs),rw$mf[1][[1]]));    #--create the model frame
+      mmREs = gmacs.model.matrix(reformulas::subbars(fREs),mfREs);                      #--model matrix, but may be "expanded" for missing factors levels
+      if (colnames(mmREs)[1]=="(Intercept)") mmREs=mmREs[,colnames(mmREs)[2:dim(mmREs)[2]]]; # remove intercept
       #--drop missing factor levels
       idxs = which(colSums(abs(mmREs))>0);
       if (length(idxs)>0) mmREs = mmREs[,idxs];

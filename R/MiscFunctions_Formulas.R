@@ -99,6 +99,7 @@ createModelFrame <- function(formula,data){
 #' makeRHSFormula(bars);
 #'
 #' @importFrom reformulas makeOp sumTerms
+#' @export
 #'
 makeRHSFormula<-function(terms){
   if (is.list(terms))

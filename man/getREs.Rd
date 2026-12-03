@@ -6,7 +6,7 @@
 \usage{
 getREs(
   term,
-  specials = names(.valid_covstruct),
+  specials = getValidCovStructs(),
   returnTerms = FALSE,
   debug = FALSE
 )
@@ -18,7 +18,7 @@ getREs(
 
 \item{returnTerms}{- flag to return a list of terms rather than a formula}
 
-\item{debug}{- flag to print debugginh info}
+\item{debug}{- flag to print debugging info}
 }
 \value{
 a formula, list, or NULL
@@ -29,7 +29,8 @@ Function to extract RE terms from a formula
 \examples{
 \dontshow{if (FALSE) withAutoprint(\{ # examplesIf}
 # example code
-res = getREs(~1+a:b+(r|x)+s(x));#--FEs+"ordinary" REs+a smooth
+res = getREs(~1+a:b+(r|x)+s(x));                 #--FEs+"ordinary" REs+a smooth
+res = getREs(~1+a:b+(r|x)+s(x),returnTerms=TRUE);#--FEs+"ordinary" REs+a smooth
 res = getREs(~a:b);             #--FEs only
 res = getREs(~ar1(r|x)+s(x));   #--"special" REs plus smooth
 res = getREs(~s(x));            #--smooth only

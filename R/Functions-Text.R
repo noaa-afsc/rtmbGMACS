@@ -179,18 +179,21 @@ parseParamsSectionsFE<-function(txt){
 
 #' Parse semicolon-delimited text within a square-bracketed "block"
 #'
-#' Removes periods and square brackets from a string, then splits the remaining
-#' text at semicolons.
+#' Removes square brackets and an additional character(by default, periods) from a string, 
+#' then splits the remaining text at semicolons.
 #'
 #' @param str A single character string containing a semicolon-delimited block.
+#' @param remove - additional character to remove (default = ".")
 #'
 #' @return A character vector containing elements from the parsed block.
 #' @export
 #'
 #' @examples
 #' parseBlock("[first;..second;third]")
-parseBlock<-function(str){
-  txt = stringr::str_remove_all(str,"[.\\[\\]]");
+#' parseBlock("[first;..second;third]",remove="");
+parseBlock<-function(str,remove="."){
+  rem = paste0("[",remove,"\\[\\]]");
+  txt = stringr::str_remove_all(str,rem);
   v   = stringr::str_split_1(txt,";");
   return(v);
 }

@@ -44,13 +44,6 @@ factorize<-function(frmla, model_frame, char.only = TRUE) {
     return(factor(f12, levels = (f12[u])[order(levs_rank)]))
 }
 
-#' @title Get valid RE covariance structure names
-#' @return character vector with names of RE covariance structures in .valid_covstruct
-#' @export
-getValidCovStructs <- function() {
-    c(names(.valid_covstruct)); #--originally included "s"
-}
-
 #' @title Test if formula includes random effects
 #' @description Function to test if formula includes random effects.
 #' @param formula - formula to test
@@ -76,7 +69,7 @@ hasREs<-function(formula){
 #' @param term - formula or term to extract from
 #' @param pass - counter for debugging
 #' @param termno - counter for debugging
-#' @param debug - flag to print debugginh info
+#' @param debug - flag to print debugging info
 #' @return a formula, list, or NULL
 #'
 #' @examplesIf FALSE
@@ -91,7 +84,7 @@ hasREs<-function(formula){
 #' @export
 #'
 getTermsREs <- function(term,
-                        specials=.valid_covstruct,
+                        specials=getValidCovStructs(),
                         pass=0,termno=0,debug=FALSE) {
   bar = '|';
   dbl = '||';
@@ -146,12 +139,13 @@ getTermsREs <- function(term,
 #' @param term - formula or term to extract from
 #' @param specials - character vector of text strings to consider "special"
 #' @param returnTerms - flag to return a list of terms rather than a formula
-#' @param debug - flag to print debugginh info
+#' @param debug - flag to print debugging info
 #' @return a formula, list, or NULL
 #'
 #' @examplesIf FALSE
 #' # example code
-#' res = getREs(~1+a:b+(r|x)+s(x));#--FEs+"ordinary" REs+a smooth
+#' res = getREs(~1+a:b+(r|x)+s(x));                 #--FEs+"ordinary" REs+a smooth
+#' res = getREs(~1+a:b+(r|x)+s(x),returnTerms=TRUE);#--FEs+"ordinary" REs+a smooth
 #' res = getREs(~a:b);             #--FEs only
 #' res = getREs(~ar1(r|x)+s(x));   #--"special" REs plus smooth
 #' res = getREs(~s(x));            #--smooth only
@@ -161,7 +155,7 @@ getTermsREs <- function(term,
 #' @export
 #'
 getREs <- function(term,
-                   specials=names(.valid_covstruct),
+                   specials=getValidCovStructs(),
                    returnTerms=FALSE,
                    debug=FALSE) {
 

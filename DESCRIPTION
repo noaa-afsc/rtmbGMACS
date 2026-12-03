@@ -18,6 +18,7 @@ Imports:
     ggplot2,
     Matrix,
     readr,
+    reformulas,
     rlang,
     RTMB,
     stringr,
