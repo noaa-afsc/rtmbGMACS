@@ -4,18 +4,21 @@
 \alias{parseBlock}
 \title{Parse semicolon-delimited text within a square-bracketed "block"}
 \usage{
-parseBlock(str)
+parseBlock(str, remove = ".")
 }
 \arguments{
 \item{str}{A single character string containing a semicolon-delimited block.}
+
+\item{remove}{- additional character to remove (default = ".")}
 }
 \value{
 A character vector containing elements from the parsed block.
 }
 \description{
-Removes periods and square brackets from a string, then splits the remaining
-text at semicolons.
+Removes square brackets and an additional character(by default, periods) from a string, 
+then splits the remaining text at semicolons.
 }
 \examples{
 parseBlock("[first;..second;third]")
+parseBlock("[first;..second;third]",remove="");
 }

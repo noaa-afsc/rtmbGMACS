@@ -27,11 +27,15 @@ The columns in `tblPars` must include (others are ignored):
   * `pid` - an unique integer identifying the parameter definition
   * `MFs` - a string identifying the model frames to include (see below)
   * `models` - a formula describing fixed, smooth, and random effects
-  * `contrasts` - a list of fixed effects contrasts (or NA)
+  * `contrasts` - a string identifying fixed effects contrasts (or NA)
   * `label` - a label to use to identify the parameter definition
 
 `MFs` is a string identifying the combination of model frames to use to expand the effects formulas. A single 
 model frame can be specified simply by its name. Multiple model frames must be specified using the format 
 [..mf1;..mf2;...], where mf1 and mf2 are names of model frames. The "."'s are optional spacers 
-(and ignored when parsing this element), individual model frames are separated by semicolons (";").
+(and ignored when parsing this element), individual model frames are separated by semicolons (";"). 
+
+To specify `contrasts`, use a square bracked string of the form "[x=contrast1;y=contrast2;...]" where 
+contrast1, etc. are each one of "contr.helmert", "contr.poly", "contr.sum", or "contr.treatment". 
+Extra "."'s as spacers are not allowed in this string, in contrast to those for `MFs`.
 }

@@ -176,13 +176,17 @@ createParameterInputTemplate_EnvCovs<-function(dfrMM=NULL,
 #'   * `pid` - an unique integer identifying the parameter definition
 #'   * `MFs` - a string identifying the model frames to include (see below)
 #'   * `models` - a formula describing fixed, smooth, and random effects
-#'   * `contrasts` - a list of fixed effects contrasts (or NA)
+#'   * `contrasts` - a string identifying fixed effects contrasts (or NA)
 #'   * `label` - a label to use to identify the parameter definition
 #' 
 #' `MFs` is a string identifying the combination of model frames to use to expand the effects formulas. A single 
 #' model frame can be specified simply by its name. Multiple model frames must be specified using the format 
 #' [..mf1;..mf2;...], where mf1 and mf2 are names of model frames. The "."'s are optional spacers 
-#' (and ignored when parsing this element), individual model frames are separated by semicolons (";").
+#' (and ignored when parsing this element), individual model frames are separated by semicolons (";"). 
+#' 
+#' To specify `contrasts`, use a square bracked string of the form "[x=contrast1;y=contrast2;...]" where 
+#' contrast1, etc. are each one of "contr.helmert", "contr.poly", "contr.sum", or "contr.treatment". 
+#' Extra "."'s as spacers are not allowed in this string, in contrast to those for `MFs`.
 #' 
 #' @export
 #'
@@ -209,6 +213,14 @@ expandParamsMFs<-function(tblPars,lstMFs){
     for (strMF in strMFs){
       tblMF = tidyr::expand_grid(tblMF,evalTxt(strMF,lstMFs));
     }
+    lstCTs = NULL;
+     if (!is.na(rw$contrasts)){
+      strCTs = parseBlock(rw$contrasts,remove="");
+     for (strCT in strCTs){
+        pstr = strCT |> stringr::str_split_1("=");
+        lstCTs[[pstr[1]]] = pstr[2];
+      }
+    }
     # tblYS   = evalTxt(rw$timeFrames,lstMFs);
     # tblFlts = evalTxt(rw$fleets,lstMFs);
     # tblPDs  = evalTxt(rw$popDims,lstMFs);
@@ -217,7 +229,7 @@ expandParamsMFs<-function(tblPars,lstMFs){
                                  param=rw$param,
                                  mf=list(mf=tblMF),
                                  model=rw$model,
-                                 contrasts=rw$contrasts,
+                                 contrasts=lstCTs,
                                  label=rw$label);
   }
   tblAll = dplyr::bind_rows(lstAll);
@@ -258,10 +270,10 @@ expandParamsForMFs<-function(tblParams,tblMFs){
     if (hasFEs(mdl)){
       fFEs = getFEs(mdl);
       mfFEs = dplyr::distinct(model.frame(fFEs,rw$mf[1][[1]]));  #--model frame
-      if (is.na(rw$contrasts)){
+      if (is.null(rw$contrasts)){
         mmFEs = gmacs.model.matrix(fFEs,mfFEs); #--model matrix, but may be "expanded" for missing factors levels
       } else {
-        mmFEs = stats::model.matrix(fFEs,mfFEs,contrasts.arg=parse(text=rw$contrasts));
+        mmFEs = stats::model.matrix(fFEs,mfFEs,contrasts.arg=rw$contrasts);
       }
       #--drop columns involving missing factor levels
       idxs = which(colSums(abs(mmFEs))>0);
